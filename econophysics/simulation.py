@@ -1,0 +1,101 @@
+import random
+from typing import List
+from .agents import Agent
+from .primitives import SurplusFunction, PriceFunction, DecayFunction, MatchingKernel
+from .metrics import MacroMetrics
+
+class KineticSimulation:
+    """
+    The core Non-Conservative Kinetic Simulation Engine.
+    Handles the Collision Operator C[f] and Decay Operator D[f].
+    """
+    def __init__(self, agents: List[Agent],
+                 surplus_fn: SurplusFunction,
+                 price_fn: PriceFunction,
+                 decay_fn: DecayFunction,
+                 matching_kernel: MatchingKernel = None,
+                 pre_step_hooks: List[callable] = None):
+        self.agents = agents
+        self.surplus_fn = surplus_fn
+        self.price_fn = price_fn
+        self.decay_fn = decay_fn
+        self.matching_kernel = matching_kernel
+        self.pre_step_hooks = pre_step_hooks or []
+        self.history: List[MacroMetrics] = []
+        self.wealth_snapshots = {}
+
+    def step(self):
+        # 1. Pre-step hooks (e.g., wealth-for-money swap)
+        for hook in self.pre_step_hooks:
+            hook(self.agents)
+
+        # Initialize trackers for NSPR calculation
+        n_agents = len(self.agents)
+        individual_surplus = {agent.id: 0.0 for agent in self.agents}
+        individual_decay = {agent.id: 0.0 for agent in self.agents}
+
+        step_surplus = 0.0
+        step_decay = 0.0
+
+        # 1. Apply Continuous Decay D[f]
+        for agent in self.agents:
+            decay_amt = self.decay_fn.compute(agent.wealth)
+            individual_decay[agent.id] = decay_amt
+            agent.apply_decay(decay_amt)
+            step_decay += decay_amt
+
+        # 2. Pairwise Collisions C[f] (Random Matching Approximation)
+        # In advanced implementations, weight the shuffle/pairings using self.matching_kernel
+        random.shuffle(self.agents)
+        
+        for i in range(0, len(self.agents) - 1, 2):
+            buyer = self.agents[i]
+            seller = self.agents[i+1]
+
+            # Compute Potential Surplus
+            surplus = self.surplus_fn.compute(buyer, seller)
+            
+            # Collision Admissibility Conditions
+            if surplus > 0:
+                price = self.price_fn.compute(buyer, seller)
+                cost = price * surplus
+                
+                # Hard Liquidity Constraint
+                if buyer.money >= cost:
+                    surplus_b, surplus_s = self.surplus_fn.split(surplus, buyer, seller)
+                    
+                    # Track individual surplus for NSPR
+                    individual_surplus[buyer.id] += surplus_b
+                    individual_surplus[seller.id] += surplus_s
+
+                    # Update Real Wealth
+                    buyer.wealth += surplus_b
+                    seller.wealth += surplus_s
+                    
+                    # Update Money Flow (Locally Conserved)
+                    buyer.money -= cost
+                    seller.money += cost
+                    
+                    step_surplus += surplus
+
+        # 3. Calculate NSPR
+        positive_net_surplus_agents = 0
+        for agent in self.agents:
+            if individual_surplus[agent.id] > individual_decay[agent.id]:
+                positive_net_surplus_agents += 1
+        nspr = positive_net_surplus_agents / n_agents if n_agents > 0 else 0.0
+
+        # 4. Macroscopic Aggregation
+        self.history.append(MacroMetrics.compute(self.agents, step_surplus, step_decay, nspr))
+
+    def run(self, steps: int, num_snapshots: int = 4):
+        record_steps = {max(1, int(steps * (i + 1) / num_snapshots)) for i in range(num_snapshots)}
+        
+        for step in range(1, steps + 1):
+            self.step()
+            
+            if step % max(1, steps // 10) == 0:
+                print(f"  -> Step {step}/{steps} completed")
+            
+            if step in record_steps:
+                self.wealth_snapshots[step] = [a.wealth for a in self.agents]
