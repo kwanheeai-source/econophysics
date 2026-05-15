@@ -25,7 +25,7 @@ class KineticSimulation:
         self.wealth_snapshots = {}
 
     def step(self):
-        # 1. Pre-step hooks (e.g., wealth-for-money swap)
+        # 1. Pre-step hooks
         for hook in self.pre_step_hooks:
             hook(self.agents)
 
