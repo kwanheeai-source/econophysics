@@ -94,4 +94,8 @@ class AsymmetricWealthSurplus(SurplusFunction):
         
         # Bonus is proportional to the normalized wealth difference
         bonus = base_share * self.asymmetry_factor * (wealth_diff / (buyer.wealth + seller.wealth + 1e-9))
-        return base_share + bonus, base_share - bonus
+        
+        # Ensure surplus shares are non-negative
+        buyer_share = max(0.0, base_share + bonus)
+        seller_share = max(0.0, base_share - bonus)
+        return buyer_share, seller_share

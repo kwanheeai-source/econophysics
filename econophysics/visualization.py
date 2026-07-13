@@ -12,6 +12,7 @@ def plot_macro_dynamics(history: List[MacroMetrics], save_path: str = None):
     surplus = [h.aggregate_surplus for h in history]
     decay = [h.aggregate_decay for h in history]
     velocity = [h.velocity for h in history]
+    price_level = [h.price_level for h in history]
     nspr = [h.nspr for h in history]
     wealth_growth = [w - wealth[0] for w in wealth]
 
@@ -24,16 +25,18 @@ def plot_macro_dynamics(history: List[MacroMetrics], save_path: str = None):
     ax[0, 0].legend()
 
     # Plot Money Supply & Velocity
-    ax[0, 1].plot(steps, money, label='Money Supply $M(t)$', color='green', linestyle='-', linewidth=2)
-    ax[0, 1].set_title('Money Supply & Velocity')
-    ax[0, 1].set_ylabel('Money Supply', color='green')
+    ax[0, 1].plot(steps, price_level, label='Price Level $P(t)$', color='crimson', linestyle='-', linewidth=2)
+    ax[0, 1].set_title('Monetary Dynamics')
+    ax[0, 1].set_ylabel('Price Level', color='crimson')
     ax[0, 1].tick_params(labelbottom=False, labelleft=False)
     ax[0, 1].grid(True, alpha=0.5)
+    ax[0, 1].legend(loc='upper left')
 
     ax_01_twin = ax[0, 1].twinx()
     ax_01_twin.plot(steps, velocity, label='Velocity $V(t)$', color='purple', linestyle='--', linewidth=2.5, alpha=0.8)
     ax_01_twin.set_ylabel('Velocity', color='purple')
-    ax_01_twin.tick_params(labelright=False)
+    ax_01_twin.tick_params(labelright=False, labelleft=False)
+    ax_01_twin.legend(loc='upper right')
 
     ax[1, 0].plot(steps, surplus, label='Surplus $\Phi(t)$', color='orange', linestyle='-', linewidth=2)
     ax[1, 0].plot(steps, decay, label='Decay $D(t)$', color='red', linestyle='-.', linewidth=2)

@@ -1,4 +1,4 @@
-#!/Users/LG/projects/2026_econophysics/.venv/bin/python3.7
+#!/Users/LG/projects/2026_econophysics_credit_cycle/.venv/bin/python3.11
 # -*- coding: utf-8 -*-
 import re
 import sys

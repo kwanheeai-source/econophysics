@@ -1,87 +1,43 @@
-import numpy as np
 import os
-import random
-from typing import List
-from econophysics.agents import Agent, Household
-from econophysics.primitives import (ConstantDecay, ProportionalSurplus, ConstantPrice, 
-                                     WealthDependentDecay, AsymmetricWealthSurplus)
-from econophysics.simulation import KineticSimulation
+from econophysics import scenarios
 from econophysics.visualization import plot_macro_dynamics, plot_wealth_evolution
 
 
 # --- Simulation Scenarios ---
 
-def run_baseline_simulation():
-    """A simple simulation designed to show a stable, non-diverging system."""
-    print("\n--- Running Baseline Simulation (Laminar Flow) ---")
-    # 1. Initialization
-    N_AGENTS = 10000
-    STEPS = 2000
+def run_and_visualize(scenario_name: str, scenario_fn: callable, steps: int):
+    """Runs a given scenario and saves the visualizations."""
+    sim = scenario_fn()
     
-    print(f"Initializing {N_AGENTS} agents with identical money...")
-    agents = [
-        Household(wealth=np.random.lognormal(mean=2.0, sigma=0.0), money=100.0)
-        for _ in range(N_AGENTS)
-    ]
+    print(f"Running simulation for {steps} steps...")
+    sim.run(steps=steps)
 
-    # 2. Primitives for Laminar Flow (Symmetric & Uniform)
-    decay_fn = ConstantDecay(c=0.01, gamma=1.0)
-    surplus_fn = ProportionalSurplus(rate=0.02) # Symmetric split is default
-    price_fn = ConstantPrice()
-
-    # 3. Setup and Run
-    sim = KineticSimulation(
-        agents=agents, 
-        surplus_fn=surplus_fn,
-        price_fn=price_fn, 
-        decay_fn=decay_fn
+    # Visualize
+    plot_macro_dynamics(sim.history, save_path=f"results/{scenario_name}_macro.png")
+    plot_wealth_evolution(
+        sim.wealth_snapshots, 
+        title=f"{scenario_name.replace('_', ' ').title()}: Wealth Distribution Evolution", 
+        save_path=f"results/{scenario_name}_wealth.png"
     )
-    
-    print(f"Running simulation for {STEPS} steps...")
-    sim.run(steps=STEPS)
-
-    # 4. Visualize
-    plot_macro_dynamics(sim.history, save_path="results/baseline_macro.png")
-    plot_wealth_evolution(sim.wealth_snapshots, title="Baseline: Wealth Distribution Evolution", save_path="results/baseline_wealth.png")
-
-def run_contrasting_simulation():
-    """A simulation designed to show inequality and wealth divergence."""
-    print("\n--- Running Contrasting Simulation (Inequality) ---")
-    # 1. Initialization
-    N_AGENTS = 10000
-    STEPS = 2000
-    
-    print(f"Initializing {N_AGENTS} agents...")
-    agents = [
-        Household(wealth=np.random.lognormal(mean=2.0, sigma=0.0), money=100.0)
-        for _ in range(N_AGENTS)
-    ]
-
-    # 2. Primitives for Inequality (Asymmetric & Wealth-Dependent)
-    decay_fn = WealthDependentDecay(c=0.01, gamma=0.7) 
-    surplus_fn = AsymmetricWealthSurplus(rate=0.02, asymmetry_factor=0.001)
-    price_fn = ConstantPrice()
-
-    # 3. Setup and Run
-    sim = KineticSimulation(
-        agents=agents, 
-        surplus_fn=surplus_fn,
-        price_fn=price_fn, 
-        decay_fn=decay_fn
-    )
-    
-    print(f"Running simulation for {STEPS} steps...")
-    sim.run(steps=STEPS)
-
-    # 4. Visualize
-    plot_macro_dynamics(sim.history, save_path="results/contrast_macro.png")
-    plot_wealth_evolution(sim.wealth_snapshots, title="Contrast: Wealth Distribution Evolution", save_path="results/contrast_wealth.png")
 
 def main():
+    """
+    Main entry point to run all defined simulation scenarios.
+    """
     if not os.path.exists("results"):
         os.makedirs("results")
-    run_baseline_simulation()
-    run_contrasting_simulation()
+
+    N_AGENTS = 10000
+    STEPS = 2000
+    FLOW_WINDOW = 100
+
+    print("\n--- Running Baseline Simulation (Laminar Flow) ---")
+    baseline_sim = scenarios.baseline_scenario(n_agents=N_AGENTS, flow_window_size=FLOW_WINDOW)
+    run_and_visualize("baseline", lambda: baseline_sim, steps=STEPS)
+    
+    print("\n--- Running Contrasting Simulation (Inequality) ---")
+    contrast_sim = scenarios.contrasting_scenario(n_agents=N_AGENTS, flow_window_size=FLOW_WINDOW)
+    run_and_visualize("contrast", lambda: contrast_sim, steps=STEPS)
 
 if __name__ == "__main__":
     main()

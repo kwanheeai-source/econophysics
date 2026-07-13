@@ -19,23 +19,33 @@ The codebase is heavily object-oriented and modular, designed to allow researche
 ```text
 2026_econophysics/
 ├── econophysics/
-│   ├── __init__.py
-│   ├── agents.py          # Agent classes (Household, Corporation, Government, Bank)
-│   ├── metrics.py         # MacroMetrics (W, M, Phi, D, Velocity, NSPR)
-│   ├── primitives.py      # Abstract Base Classes & implementations for rules (Surplus, Decay, Price)
-│   ├── simulation.py      # Core Kinetic Simulation Engine (Collision & Decay operators)
-│   └── visualization.py   # Matplotlib plotting logic
-├── main.py                # Entry point defining the scenarios and running the simulations
-└── requirements.txt       # Dependencies (numpy, matplotlib)
+│   ├── __init__.py          # Makes 'econophysics' a Python package
+│   ├── agents.py            # Agent classes (Household, Corporation, etc.)
+│   ├── metrics.py           # MacroMetrics (W, M, Phi, D, Velocity, NSPR, Price Level)
+│   ├── primitives.py        # Abstract Base Classes & implementations for rules (Surplus, Decay, Price)
+│   ├── scenarios.py         # Simulation scenario definitions (baseline, contrast, etc.)
+│   ├── simulation.py        # Core Kinetic Simulation Engine
+│   └── visualization.py     # Matplotlib plotting logic
+├── main.py                  # Entry point to run scenarios
+├── results/                 # Output directory for saved graphs
+└── requirements.txt         # Dependencies
 ```
 
 ## Simulation Scenarios
 
-The `main.py` script currently runs two distinct simulations to contrast flow regimes:
+The `main.py` script now acts as a simple runner that imports and executes scenarios defined in `econophysics/scenarios.py`. This modular structure allows for cleaner and more organized experiment management.
+
+Currently, two core scenarios are implemented:
 1. **Baseline Simulation (Laminar Flow):** Agents are uniformly subjected to constant decay and symmetric surplus generation. This results in stable, sustained macro-dynamics.
 2. **Contrasting Simulation (Inequality):** Wealthier agents decay less proportionally and capture asymmetric amounts of transaction surplus. This model utilizes a `wealth_for_money_swap` pre-step hook to represent pawning assets when illiquid, leading to distinct inequality bifurcations over time.
 
 ## Version History & Fixes
+
+### v1.2.0 - Robust Metrics and Scenarios
+- **Scenario Refactoring:** Migrated simulation definitions from `main.py` into a modular `econophysics/scenarios.py` file. This cleans up the main execution script and makes it easier to add, manage, and compare different experimental setups.
+- **Robust Flow Metrics:** Implemented a moving average window for calculating flow-based statistics ($\Phi(t)$, $D(t)$, and money exchanged). This smooths out single-step noise and provides a clearer signal of the system's underlying dynamics.
+- **New Price Level Metric:** Added a `price_level` metric, calculated as the ratio of money exchanged to surplus generated over the moving window. This provides an emergent measure of the "cost" of creating real value in the simulation.
+- **Codebase Hardening:** Added a safeguard to the `AsymmetricWealthSurplus` primitive to prevent negative surplus splits, ensuring model stability under high asymmetry.
 
 ### v1.1.0 - Advanced Macro Observables & Graphing
 - **Net Surplus Participation Rate (NSPR):** Added NSPR tracking to calculate the "unemployment" equivalent (the fraction of agents whose expected surplus exceeds decay). 
