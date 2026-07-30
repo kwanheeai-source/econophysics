@@ -33,16 +33,20 @@ The codebase is heavily object-oriented and modular, designed to allow researche
 
 ## Simulation Scenarios
 
-The `main.py` script now acts as a simple runner that imports and executes scenarios defined in `econophysics/scenarios.py`. This modular structure allows for cleaner and more organized experiment management.
+The `main.py` script runs four core scenarios defined in `econophysics/scenarios.py`:
 
-Currently, two core scenarios are implemented:
-1. **Baseline Simulation (Laminar Flow):** Agents are uniformly subjected to constant decay and symmetric surplus generation. This results in stable, sustained macro-dynamics.
-2. **Contrasting Simulation (Inequality):** Wealthier agents decay less proportionally and capture asymmetric amounts of transaction surplus. This model utilizes a `wealth_for_money_swap` pre-step hook to represent pawning assets when illiquid, leading to distinct inequality bifurcations over time.
+1.  **Baseline (Constant Price):** Agents interact with symmetric surplus and constant decay, using a fixed price of 1.0. Results in stable, laminar macro-dynamics.
+2.  **Contrasting (Constant Price):** Wealthier agents decay less and capture more surplus, leading to wealth divergence under a fixed price.
+3.  **Dynamic Price Baseline:** The baseline setup using the new endogenous `DynamicPrice` function. Exhibits a U-shaped price curve, demonstrating a self-stabilizing price-velocity mechanism.
+4.  **Dynamic Price Contrasting:** The inequality setup using the `DynamicPrice` function. Produces emergent stagflation (falling velocity with rising prices) due to wealth concentration.
 
 ## Version History & Fixes
 
-### v1.2.0 - Robust Metrics and Scenarios
-- **Scenario Refactoring:** Migrated simulation definitions from `main.py` into a modular `econophysics/scenarios.py` file. This cleans up the main execution script and makes it easier to add, manage, and compare different experimental setups.
+### v1.3.0 - Endogenous Price Dynamics & Emergent Phenomena
+- **Dynamic Price Primitive:** Introduced a `DynamicPrice` function where the transaction price emerges endogenously from agent states and the generated surplus: `p ~ ((m_i * φ) / w_j)^α`. This replaces the artificial fixed-price mechanism and creates a tight feedback loop between real economic activity and monetary values.
+- **New Scenarios:** Added `dynamic_price_baseline_scenario` and `dynamic_price_contrasting_scenario` to test and isolate the new price dynamics.
+
+### v1.2.0 - Robust Metrics and Scenario Refactoring
 - **Robust Flow Metrics:** Implemented a moving average window for calculating flow-based statistics ($\Phi(t)$, $D(t)$, and money exchanged). This smooths out single-step noise and provides a clearer signal of the system's underlying dynamics.
 - **New Price Level Metric:** Added a `price_level` metric, calculated as the ratio of money exchanged to surplus generated over the moving window. This provides an emergent measure of the "cost" of creating real value in the simulation.
 - **Codebase Hardening:** Added a safeguard to the `AsymmetricWealthSurplus` primitive to prevent negative surplus splits, ensuring model stability under high asymmetry.

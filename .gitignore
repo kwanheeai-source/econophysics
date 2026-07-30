@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual Environment
+.venv/
+
+# Generated output
+results/
+
+# OS-specific
+.DS_Store
