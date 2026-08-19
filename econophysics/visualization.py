@@ -62,7 +62,7 @@ def plot_macro_dynamics(history: List[MacroMetrics], save_path: str = None):
     plt.tight_layout()
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
-    plt.show()
+        plt.close(fig) # Explicitly close the figure after saving
 
 def plot_wealth_distribution(agents: List[Agent], title="Wealth Distribution $f(w, m, t)$", save_path: str = None):
     wealths = [a.wealth for a in agents]
@@ -94,10 +94,11 @@ def plot_wealth_distribution(agents: List[Agent], title="Wealth Distribution $f(
     plt.tick_params(labelbottom=False, labelleft=False)
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
-    plt.show()
+        plt.close(plt.gcf()) # Explicitly close the current figure
 
 def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution", save_path: str = None):
-    plt.figure(figsize=(10, 6))
+    fig = plt.figure(figsize=(10, 6)) # Capture the figure object
+
     
     colors = plt.cm.viridis(np.linspace(0.1, 0.9, len(snapshots)))
     linestyles = ['-', '--', '-.', ':'] * (len(snapshots) // 4 + 1)
@@ -139,4 +140,4 @@ def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution"
     plt.tick_params(labelbottom=False, labelleft=False)
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
-    plt.show()
+        plt.close(fig) # Explicitly close the figure after saving

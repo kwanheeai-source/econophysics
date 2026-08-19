@@ -30,22 +30,28 @@ def main():
     N_AGENTS = 10000
     STEPS = 2000
     FLOW_WINDOW = 100
+    CREDIT_ELASTICITY = 0.1 # mu parameter
+    INTEREST_RATE = 0.001 # A constant 0.1% interest rate per step
 
-    print("\n--- Running Baseline Simulation (Laminar Flow) ---")
-    baseline_sim = scenarios.baseline_scenario(n_agents=N_AGENTS, flow_window_size=FLOW_WINDOW)
-    run_and_visualize("baseline", lambda: baseline_sim, steps=STEPS)
-    
-    print("\n--- Running Contrasting Simulation (Inequality) ---")
-    contrast_sim = scenarios.contrasting_scenario(n_agents=N_AGENTS, flow_window_size=FLOW_WINDOW)
-    run_and_visualize("contrast", lambda: contrast_sim, steps=STEPS)
-    
-    print("\n--- Running Dynamic Price Baseline Simulation ---")
-    dp_baseline_sim = scenarios.dynamic_price_baseline_scenario(n_agents=N_AGENTS, flow_window_size=FLOW_WINDOW)
-    run_and_visualize("dynamic_price_baseline", lambda: dp_baseline_sim, steps=STEPS)
+    # --- Scenario 1: Credit Cycle without Interest Rate ---
+    print("\n--- Running Credit Cycle Simulation (No Interest) ---")
+    scenario_fn_no_interest = lambda: scenarios.credit_cycle_scenario(
+        n_agents=N_AGENTS, 
+        flow_window_size=FLOW_WINDOW, 
+        credit_elasticity=CREDIT_ELASTICITY,
+        interest_rate=0.0
+    )
+    run_and_visualize("credit_cycle_no_interest", scenario_fn_no_interest, steps=STEPS)
 
-    print("\n--- Running Dynamic Price Contrasting Simulation ---")
-    dp_contrast_sim = scenarios.dynamic_price_contrasting_scenario(n_agents=N_AGENTS, flow_window_size=FLOW_WINDOW)
-    run_and_visualize("dynamic_price_contrast", lambda: dp_contrast_sim, steps=STEPS)
+    # --- Scenario 2: Credit Cycle with Interest Rate ---
+    print("\n--- Running Credit Cycle Simulation (With Interest) ---")
+    scenario_fn_with_interest = lambda: scenarios.credit_cycle_scenario(
+        n_agents=N_AGENTS,
+        flow_window_size=FLOW_WINDOW,
+        credit_elasticity=CREDIT_ELASTICITY,
+        interest_rate=INTEREST_RATE
+    )
+    run_and_visualize("credit_cycle_with_interest", scenario_fn_with_interest, steps=STEPS)
 
 if __name__ == "__main__":
     main()
