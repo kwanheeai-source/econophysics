@@ -102,7 +102,8 @@ class KineticSimulation:
         avg_price_level = np.nanmean(self._prices_history)
 
         # 5. Macroscopic Aggregation using averaged flows
-        self.history.append(MacroMetrics.compute(self.agents, avg_surplus, avg_decay, nspr, avg_money_exchanged, avg_price_level))
+        initial_price = self.history[0].price_level if self.history and self.history[0].price_level > 0 else (avg_price_level if not np.isnan(avg_price_level) and avg_price_level > 0 else 1.0)
+        self.history.append(MacroMetrics.compute(self.agents, avg_surplus, avg_decay, nspr, avg_money_exchanged, avg_price_level, initial_price=initial_price))
 
     def run(self, steps: int, num_snapshots: int = 4):
         record_steps = {max(1, int(steps * (i + 1) / num_snapshots)) for i in range(num_snapshots)}
