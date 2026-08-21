@@ -65,15 +65,15 @@ class ConstantPrice(PriceFunction):
 
 class DynamicPrice(PriceFunction):
     """
-    Microscopic Surplus-Driven Price with Recursive Memory Stickiness:
+    Microscopic Surplus-Driven Price with Log-Memory Stickiness:
     
         p = (1 / s_bar) * ( ((m_B + eps) / (w_S + phi + eps)) * s_bar )^alpha
         
     where:
-        - s_bar = 0.5 * (s_B + s_S): Bilateral trailing surplus-to-money anchor.
+        - s_bar = sqrt(s_B * s_S) = exp( 0.5 * (ln(s_B) + ln(s_S)) ): Geometric bilateral anchor.
         - w_S + phi: Total asset capacity and surplus potential offered by seller.
         - alpha in [0, 1]: Price sensitivity to immediate supply/demand imbalance.
-        - lambda_decay in (0, 1): Memory decay rate for post-trade recursive update.
+        - lambda_decay in (0, 1): Memory decay rate for post-trade geometric log-EMA update.
         - epsilon > 0: Numerical regularizer.
     """
     def __init__(self, alpha: float = 0.05, lambda_decay: float = 0.1, epsilon: float = 1e-6):
@@ -82,8 +82,11 @@ class DynamicPrice(PriceFunction):
         self.epsilon = epsilon
 
     def compute(self, buyer: Agent, seller: Agent, surplus: float) -> float:
-        # Bilateral trailing surplus-to-money anchor
-        s_bar = 0.5 * (buyer.memory_s + seller.memory_s)
+        import numpy as np
+        # Geometric bilateral trailing surplus-to-money anchor
+        safe_sb = max(self.epsilon, buyer.memory_s)
+        safe_ss = max(self.epsilon, seller.memory_s)
+        s_bar = np.sqrt(safe_sb * safe_ss)
         s_bar = max(self.epsilon, s_bar)
         
         # Dimensionless ratio of buyer liquidity to seller capacity

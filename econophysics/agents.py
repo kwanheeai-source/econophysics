@@ -19,10 +19,13 @@ class Agent:
 
     def update_memory(self, price: float, lambda_decay: float = 0.1, epsilon: float = 1e-6):
         """
-        Recursive Exponential Moving Average memory update:
-        s' = (1 - lambda) * s + lambda * (1 / (p + epsilon))
+        Recursive Log-Space Exponential Moving Average memory update:
+        ln(s') = (1 - lambda) * ln(s) - lambda * ln(price + eps)
+        s' = (s ** (1 - lambda)) * ((price + eps) ** (-lambda))
         """
-        self.memory_s = (1.0 - lambda_decay) * self.memory_s + lambda_decay * (1.0 / (price + epsilon))
+        safe_s = max(epsilon, self.memory_s)
+        safe_p = max(epsilon, price)
+        self.memory_s = (safe_s ** (1.0 - lambda_decay)) * (safe_p ** (-lambda_decay))
 
 
 class Household(Agent):
