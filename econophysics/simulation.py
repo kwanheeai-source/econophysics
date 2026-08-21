@@ -28,6 +28,8 @@ class KineticSimulation:
         self._prices_history = deque(maxlen=flow_window_size) # For emergent price level
         self.history: List[MacroMetrics] = []
         self.wealth_snapshots = {}
+        self.real_wealth_snapshots = {}
+        self.nominal_wealth_snapshots = {}
 
     def step(self):
         # Initialize trackers for NSPR calculation
@@ -115,4 +117,7 @@ class KineticSimulation:
                 print(f"  -> Step {step}/{steps} completed")
             
             if step in record_steps:
-                self.wealth_snapshots[step] = [a.wealth for a in self.agents]
+                p_idx = self.history[-1].price_index if self.history else 1.0
+                self.real_wealth_snapshots[step] = [a.wealth for a in self.agents]
+                self.nominal_wealth_snapshots[step] = [a.wealth * p_idx for a in self.agents]
+                self.wealth_snapshots[step] = self.real_wealth_snapshots[step]

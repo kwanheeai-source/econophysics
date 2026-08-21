@@ -21,7 +21,7 @@ def baseline_scenario(n_agents: int = 10000, flow_window_size: int = 100) -> Kin
     ]
 
     # Primitives for Laminar Flow (Symmetric & Uniform)
-    decay_fn = ConstantDecay(c=0.01, gamma=1.0)
+    decay_fn = ConstantDecay(c=0.015, gamma=1.0)
     surplus_fn = ProportionalSurplus(rate=0.02)  # Symmetric split is default
     price_fn = ConstantPrice()
 
@@ -34,9 +34,9 @@ def baseline_scenario(n_agents: int = 10000, flow_window_size: int = 100) -> Kin
     )
 
 
-def dynamic_price_baseline_scenario(n_agents: int = 10000, flow_window_size: int = 100, alpha: float = 0.05, lambda_decay: float = 0.1) -> KineticSimulation:
+def dynamic_price_baseline_scenario(n_agents: int = 10000, flow_window_size: int = 100, alpha_up: float = 0.20, alpha_down: float = 0.005, lambda_decay: float = 0.05) -> KineticSimulation:
     """
-    Configures a baseline simulation using the endogenous DynamicPrice primitive with recursive memory stickiness.
+    Configures a baseline simulation using the endogenous DynamicPrice primitive with asymmetric downward rigidity.
     
     Returns a configured `KineticSimulation` instance.
     """
@@ -46,9 +46,9 @@ def dynamic_price_baseline_scenario(n_agents: int = 10000, flow_window_size: int
     ]
 
     # Primitives for Laminar Flow with Dynamic Pricing
-    decay_fn = ConstantDecay(c=0.01, gamma=1.0)
+    decay_fn = ConstantDecay(c=0.015, gamma=1.0)
     surplus_fn = ProportionalSurplus(rate=0.02)
-    price_fn = DynamicPrice(alpha=alpha, lambda_decay=lambda_decay)
+    price_fn = DynamicPrice(alpha_up=alpha_up, alpha_down=alpha_down, lambda_decay=lambda_decay)
 
     return KineticSimulation(
         agents=agents,
@@ -59,9 +59,9 @@ def dynamic_price_baseline_scenario(n_agents: int = 10000, flow_window_size: int
     )
 
 
-def dynamic_price_contrasting_scenario(n_agents: int = 10000, flow_window_size: int = 100, alpha: float = 0.05, lambda_decay: float = 0.1) -> KineticSimulation:
+def dynamic_price_contrasting_scenario(n_agents: int = 10000, flow_window_size: int = 100, alpha_up: float = 0.20, alpha_down: float = 0.005, lambda_decay: float = 0.05) -> KineticSimulation:
     """
-    Configures an inequality simulation using the endogenous DynamicPrice primitive with recursive memory stickiness.
+    Configures an inequality simulation using the endogenous DynamicPrice primitive with asymmetric downward rigidity.
     
     Returns a configured `KineticSimulation` instance.
     """
@@ -71,9 +71,9 @@ def dynamic_price_contrasting_scenario(n_agents: int = 10000, flow_window_size: 
     ]
 
     # Primitives for Inequality with Dynamic Pricing
-    decay_fn = WealthDependentDecay(c=0.01, gamma=0.7)
+    decay_fn = WealthDependentDecay(c=0.015, gamma=0.7)
     surplus_fn = AsymmetricWealthSurplus(rate=0.02, asymmetry_factor=0.001)
-    price_fn = DynamicPrice(alpha=alpha, lambda_decay=lambda_decay)
+    price_fn = DynamicPrice(alpha_up=alpha_up, alpha_down=alpha_down, lambda_decay=lambda_decay)
 
     return KineticSimulation(
         agents=agents,
@@ -96,7 +96,7 @@ def contrasting_scenario(n_agents: int = 10000, flow_window_size: int = 100) -> 
     ]
 
     # Primitives for Inequality (Asymmetric & Wealth-Dependent)
-    decay_fn = WealthDependentDecay(c=0.01, gamma=0.7)
+    decay_fn = WealthDependentDecay(c=0.015, gamma=0.7)
     surplus_fn = AsymmetricWealthSurplus(rate=0.02, asymmetry_factor=0.001)
     price_fn = ConstantPrice()
 

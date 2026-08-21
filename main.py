@@ -12,12 +12,25 @@ def run_and_visualize(scenario_name: str, scenario_fn: callable, steps: int):
     print(f"Running simulation for {steps} steps...")
     sim.run(steps=steps)
 
-    # Visualize
+    title_prefix = scenario_name.replace('_', ' ').title()
+
+    # 1. Macroscopic Dynamics (5-panel layout with Real/Nominal twin axes)
     plot_macro_dynamics(sim.history, save_path=f"results/{scenario_name}_macro.png")
+
+    # 2. Real Wealth Distribution Evolution
     plot_wealth_evolution(
-        sim.wealth_snapshots, 
-        title=f"{scenario_name.replace('_', ' ').title()}: Wealth Distribution Evolution", 
-        save_path=f"results/{scenario_name}_wealth.png"
+        sim.real_wealth_snapshots, 
+        title=f"{title_prefix}: Real Wealth Distribution Evolution", 
+        xlabel='Real Wealth ($w$)',
+        save_path=f"results/{scenario_name}_real_wealth.png"
+    )
+
+    # 3. Nominal Wealth Distribution Evolution
+    plot_wealth_evolution(
+        sim.nominal_wealth_snapshots, 
+        title=f"{title_prefix}: Nominal Wealth Distribution Evolution", 
+        xlabel='Nominal Wealth ($w_{\\mathrm{nom}}$)',
+        save_path=f"results/{scenario_name}_nominal_wealth.png"
     )
 
 def main():

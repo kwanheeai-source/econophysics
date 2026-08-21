@@ -65,19 +65,20 @@ class ConstantPrice(PriceFunction):
 
 class DynamicPrice(PriceFunction):
     """
-    Microscopic Surplus-Driven Price with Log-Memory Stickiness:
+    Microscopic Surplus-Driven Price with Asymmetric Downward Rigidity:
     
-        p = (1 / s_bar) * ( ((m_B + eps) / (w_S + phi + eps)) * s_bar )^alpha
+        p = (1 / s_bar) * ( R )^alpha(R)
         
     where:
-        - s_bar = sqrt(s_B * s_S) = exp( 0.5 * (ln(s_B) + ln(s_S)) ): Geometric bilateral anchor.
-        - w_S + phi: Total asset capacity and surplus potential offered by seller.
-        - alpha in [0, 1]: Price sensitivity to immediate supply/demand imbalance.
-        - lambda_decay in (0, 1): Memory decay rate for post-trade geometric log-EMA update.
+        - R = ((m_B + eps) / (w_B + phi + eps)) * s_bar: Normalized buyer liquidity intensity.
+        - s_bar = sqrt(s_B * s_S): Geometric bilateral anchor.
+        - alpha(R) = alpha_up if R >= 1 else alpha_down: Kinked downward price rigidity.
+        - lambda_decay: Memory decay rate for post-trade geometric log-EMA update.
         - epsilon > 0: Numerical regularizer.
     """
-    def __init__(self, alpha: float = 0.05, lambda_decay: float = 0.1, epsilon: float = 1e-6):
-        self.alpha = alpha
+    def __init__(self, alpha_up: float = 0.20, alpha_down: float = 0.005, lambda_decay: float = 0.05, epsilon: float = 1e-6):
+        self.alpha_up = alpha_up
+        self.alpha_down = alpha_down
         self.lambda_decay = lambda_decay
         self.epsilon = epsilon
 
@@ -89,13 +90,16 @@ class DynamicPrice(PriceFunction):
         s_bar = np.sqrt(safe_sb * safe_ss)
         s_bar = max(self.epsilon, s_bar)
         
-        # Dimensionless ratio of buyer liquidity to seller capacity
+        # Dimensionless ratio of buyer liquidity to buyer asset capacity (R)
         numerator = (buyer.money + self.epsilon) * s_bar
-        denominator = seller.wealth + surplus + self.epsilon
+        denominator = buyer.wealth + surplus + self.epsilon
         ratio = max(0.0, numerator / denominator)
         
+        # Asymmetric kinked elasticity: flexible upward, rigid downward
+        alpha = self.alpha_up if ratio >= 1.0 else self.alpha_down
+        
         # Instantaneous transaction price
-        price = (1.0 / s_bar) * (ratio ** self.alpha)
+        price = (1.0 / s_bar) * (ratio ** alpha)
         return max(self.epsilon, price)
 
 class WealthDependentDecay(DecayFunction):
