@@ -34,7 +34,7 @@ def baseline_scenario(n_agents: int = 10000, flow_window_size: int = 100) -> Kin
     )
 
 
-def dynamic_price_baseline_scenario(n_agents: int = 10000, flow_window_size: int = 100, alpha: float = 0.5, lambda_decay: float = 0.1) -> KineticSimulation:
+def dynamic_price_baseline_scenario(n_agents: int = 10000, flow_window_size: int = 100, alpha: float = 0.05, lambda_decay: float = 0.1) -> KineticSimulation:
     """
     Configures a baseline simulation using the endogenous DynamicPrice primitive with recursive memory stickiness.
     
@@ -59,7 +59,7 @@ def dynamic_price_baseline_scenario(n_agents: int = 10000, flow_window_size: int
     )
 
 
-def dynamic_price_contrasting_scenario(n_agents: int = 10000, flow_window_size: int = 100, alpha: float = 0.5, lambda_decay: float = 0.1) -> KineticSimulation:
+def dynamic_price_contrasting_scenario(n_agents: int = 10000, flow_window_size: int = 100, alpha: float = 0.05, lambda_decay: float = 0.1) -> KineticSimulation:
     """
     Configures an inequality simulation using the endogenous DynamicPrice primitive with recursive memory stickiness.
     

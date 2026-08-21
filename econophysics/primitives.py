@@ -76,7 +76,7 @@ class DynamicPrice(PriceFunction):
         - lambda_decay in (0, 1): Memory decay rate for post-trade recursive update.
         - epsilon > 0: Numerical regularizer.
     """
-    def __init__(self, alpha: float = 0.5, lambda_decay: float = 0.1, epsilon: float = 1e-6):
+    def __init__(self, alpha: float = 0.05, lambda_decay: float = 0.1, epsilon: float = 1e-6):
         self.alpha = alpha
         self.lambda_decay = lambda_decay
         self.epsilon = epsilon
