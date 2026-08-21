@@ -62,13 +62,15 @@ def plot_macro_dynamics(history: List[MacroMetrics], save_path: str = None):
     plt.tight_layout()
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
-    plt.show()
+        plt.close(fig)
+    else:
+        plt.show()
 
 def plot_wealth_distribution(agents: List[Agent], title="Wealth Distribution $f(w, m, t)$", save_path: str = None):
+    fig = plt.figure(figsize=(8, 5))
     wealths = [a.wealth for a in agents]
     # Filter out potential non-finite values for robustness
     clean_wealths = [w for w in wealths if w is not None and -1e10 < w < 1e10]
-    plt.figure(figsize=(8, 5))
     
     if clean_wealths:
         data_arr = np.asarray(clean_wealths)
@@ -94,10 +96,12 @@ def plot_wealth_distribution(agents: List[Agent], title="Wealth Distribution $f(
     plt.tick_params(labelbottom=False, labelleft=False)
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
-    plt.show()
+        plt.close(fig)
+    else:
+        plt.show()
 
 def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution", save_path: str = None):
-    plt.figure(figsize=(10, 6))
+    fig = plt.figure(figsize=(10, 6))
     
     colors = plt.cm.viridis(np.linspace(0.1, 0.9, len(snapshots)))
     linestyles = ['-', '--', '-.', ':'] * (len(snapshots) // 4 + 1)
@@ -139,4 +143,6 @@ def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution"
     plt.tick_params(labelbottom=False, labelleft=False)
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
-    plt.show()
+        plt.close(fig)
+    else:
+        plt.show()
