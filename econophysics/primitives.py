@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Tuple
 from .agents import Agent
 
+
 class SurplusFunction(ABC):
     """Defines the real (non-monetary) value created by a trade: phi(x_i, x_j)"""
     
@@ -20,6 +21,10 @@ class PriceFunction(ABC):
     
     @abstractmethod
     def compute(self, buyer: Agent, seller: Agent, surplus: float) -> float:
+        pass
+
+    def update_state(self, **kwargs):
+        """Optional method for stateful primitives to be updated by the simulation engine."""
         pass
 
 
@@ -76,7 +81,12 @@ class DynamicPrice(PriceFunction):
         self.epsilon = epsilon
 
     def compute(self, buyer: Agent, seller: Agent, surplus: float) -> float:
-        numerator = max(self.epsilon, buyer.money) * surplus
+        import numpy as np # Local import to guarantee availability
+        # Anchor the price to the buyer's historical average surplus (phi_bar_i)
+        # to create price stickiness, instead of using the instantaneous surplus.
+        historical_surplus = np.mean(buyer.surplus_history) if buyer.surplus_history else surplus
+
+        numerator = max(self.epsilon, buyer.money) * historical_surplus
         denominator = seller.wealth + self.epsilon
         return self.p0 * ((numerator / denominator) ** self.alpha)
 

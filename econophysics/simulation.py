@@ -17,16 +17,23 @@ class KineticSimulation:
                  price_fn: PriceFunction,
                  decay_fn: DecayFunction,
                  bank: Bank = None,
-                 interest_rate: float = 0.0,
+                 base_interest_rate: float = 0.0, # r_0
                  credit_elasticity: float = 0.0,
+                 inflation_target: float = 0.0, # pi*
+                 inflation_reaction_kappa: float = 0.0, # kappa_pi
+                 epsilon: float = 1e-6, # For numerical stability in credit kernel
                  flow_window_size: int = 100):
         self.agents = agents
         self.surplus_fn = surplus_fn
         self.price_fn = price_fn
         self.decay_fn = decay_fn
         self.bank = bank
-        self.interest_rate = interest_rate
+        self.base_interest_rate = base_interest_rate # r_0
+        self.inflation_target = inflation_target
+        self.inflation_reaction_kappa = inflation_reaction_kappa
         self.credit_elasticity = credit_elasticity # mu parameter
+        self.epsilon = epsilon
+        self.interest_rate = base_interest_rate # r(t), starts at r_0
         
         self.flow_window_size = flow_window_size
         self._surplus_history = deque(maxlen=flow_window_size)
@@ -47,19 +54,26 @@ class KineticSimulation:
         step_money_exchanged = 0.0
         step_prices = []
 
+        # --- New Phase: Dynamic Interest Rate Policy ---
+        # Calculate inflation and the new interest rate for this step
+        inflation = 0.0
+        if len(self.history) > 1:
+            prev_price_level = self.history[-1].price_level
+            if prev_price_level > 0:
+                # Inflation is the rate of change of the price level
+                inflation = (self.history[-1].price_level - self.history[-2].price_level) / prev_price_level
+        
+        # Equation (5): r(t) = r_0 + kappa_pi * max(0, pi(t) - pi*)
+        inflation_overshoot = max(0, inflation - self.inflation_target)
+        self.interest_rate = self.base_interest_rate + self.inflation_reaction_kappa * inflation_overshoot
+
+
         # 1. Apply Continuous Decay D[f]
         for agent in self.agents:
             decay_amt = self.decay_fn.compute(agent.wealth)
             individual_decay[agent.id] = decay_amt
             agent.apply_decay(decay_amt)
             step_decay += decay_amt
-
-        # Calculate growth-driven optimism factor for credit creation
-        g_phi = 0.0
-        if len(self._surplus_history) > 1:
-            # Use a simple two-period growth rate for g_phi
-            g_phi = (self._surplus_history[-1] - self._surplus_history[-2]) / self._surplus_history[-2] if self._surplus_history[-2] > 0 else 0.0
-        optimism_multiplier = 1 + max(0, g_phi)
 
         # 2. Pairwise Collisions C[f] (Random Matching Approximation)
         random.shuffle(self.agents)
@@ -76,30 +90,42 @@ class KineticSimulation:
                 price = self.price_fn.compute(buyer, seller, surplus)
                 cost = price * surplus
                 
-                # Check for liquidity shortfall
-                shortfall = cost - buyer.money
-                if shortfall > 0 and self.bank is not None and self.credit_elasticity > 0:
-                    # Growth-driven credit creation
-                    credit_created = self.credit_elasticity * optimism_multiplier * surplus
-                    
-                    # The loan is the *lesser* of what's needed vs. what's offered
-                    loan_amount = min(shortfall, credit_created)
-
-                    buyer.money += loan_amount
-                    buyer.liabilities += loan_amount
-
-                # Proceed with transaction if liquid enough (either initially or after loan)
+                # CRITICAL: Reinstate liquidity constraint. Transaction fails if buyer cannot afford it.
                 if buyer.money < cost:
-                    continue # Transaction fails
+                    continue
 
                 surplus_b, surplus_s = self.surplus_fn.split(surplus, buyer, seller)
-                
+
+                # --- New Microscopic Credit/Deleveraging Kernel ---
+                if self.bank is not None and self.credit_elasticity > 0:
+                    # Calculate buyer's moving average surplus (phi_bar_i)
+                    phi_bar_i = np.mean(buyer.surplus_history) if buyer.surplus_history else 0.0
+                    
+                    # Equation (4): Unified Credit Kernel
+                    # Δl_i = μ * (φ - φ_bar_i - r * l_i) * (w_i / (m_i + l_i + ε))
+                    # The damping term m_i should reflect the buyer's state *before* the transaction.
+                    money_before_tx = buyer.money
+                    net_surplus_driver = surplus - phi_bar_i - (self.interest_rate * buyer.liabilities)
+                    balance_sheet_damping = buyer.wealth / (money_before_tx + buyer.liabilities + self.epsilon)
+                    
+                    delta_li = self.credit_elasticity * net_surplus_driver * balance_sheet_damping
+                    
+                    # Apply the change to the buyer's balance sheet
+                    # This can be positive (credit creation) or negative (deleveraging)
+                    buyer.money += delta_li
+                    buyer.liabilities += delta_li
+
                 individual_surplus[buyer.id] += surplus_b
                 individual_surplus[seller.id] += surplus_s
                 buyer.wealth += surplus_b
                 seller.wealth += surplus_s
                 buyer.money -= cost
                 seller.money += cost
+
+                # Update buyer's surplus history for next step's moving average
+                buyer.surplus_history.append(surplus_b)
+                # Update seller's surplus history
+                seller.surplus_history.append(surplus_s)
                 
                 step_surplus += surplus
                 step_money_exchanged += cost
@@ -135,7 +161,7 @@ class KineticSimulation:
         avg_price_level = np.nanmean(self._prices_history)
 
         # 5. Macroscopic Aggregation using averaged flows
-        self.history.append(MacroMetrics.compute(self.agents, self.bank, avg_surplus, avg_decay, nspr, avg_money_exchanged, avg_price_level))
+        self.history.append(MacroMetrics.compute(self.agents, self.bank, avg_surplus, avg_decay, nspr, avg_money_exchanged, avg_price_level, inflation))
 
     def run(self, steps: int, num_snapshots: int = 4):
         record_steps = {max(1, int(steps * (i + 1) / num_snapshots)) for i in range(num_snapshots)}

@@ -29,9 +29,10 @@ def main():
 
     N_AGENTS = 10000
     STEPS = 2000
-    FLOW_WINDOW = 100
-    CREDIT_ELASTICITY = 0.1 # mu parameter
-    INTEREST_RATE = 0.001 # A constant 0.1% interest rate per step
+    FLOW_WINDOW = 10
+    CREDIT_ELASTICITY = 0.5 # mu parameter
+    HIGH_CREDIT_ELASTICITY = 5.0 # A much higher mu to show instability
+    INTEREST_RATE = 0.01 # A constant 1% interest rate per step
 
     # --- Scenario 1: Credit Cycle without Interest Rate ---
     print("\n--- Running Credit Cycle Simulation (No Interest) ---")
@@ -39,19 +40,30 @@ def main():
         n_agents=N_AGENTS, 
         flow_window_size=FLOW_WINDOW, 
         credit_elasticity=CREDIT_ELASTICITY,
-        interest_rate=0.0
+        base_interest_rate=0.00
     )
     run_and_visualize("credit_cycle_no_interest", scenario_fn_no_interest, steps=STEPS)
 
-    # --- Scenario 2: Credit Cycle with Interest Rate ---
+    # --- Scenario 2: Credit Cycle with High Elasticity (Instability) ---
+    print("\n--- Running Credit Cycle Simulation (High Elasticity) ---")
+    scenario_fn_high_elasticity = lambda: scenarios.credit_cycle_scenario(
+        n_agents=N_AGENTS,
+        flow_window_size=FLOW_WINDOW,
+        credit_elasticity=HIGH_CREDIT_ELASTICITY, # Using the high value
+        base_interest_rate=0.0
+    )
+    # run_and_visualize("credit_cycle_high_elasticity", scenario_fn_high_elasticity, steps=STEPS)
+
+    # --- Scenario 3: Credit Cycle with Interest Rate ---
     print("\n--- Running Credit Cycle Simulation (With Interest) ---")
     scenario_fn_with_interest = lambda: scenarios.credit_cycle_scenario(
         n_agents=N_AGENTS,
         flow_window_size=FLOW_WINDOW,
         credit_elasticity=CREDIT_ELASTICITY,
-        interest_rate=INTEREST_RATE
+        base_interest_rate=INTEREST_RATE
     )
     run_and_visualize("credit_cycle_with_interest", scenario_fn_with_interest, steps=STEPS)
+
 
 if __name__ == "__main__":
     main()

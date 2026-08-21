@@ -9,7 +9,7 @@ from .primitives import (
 from .simulation import KineticSimulation
 
 
-def credit_cycle_scenario(n_agents: int = 10000, flow_window_size: int = 100, credit_elasticity: float = 0.1, interest_rate: float = 0.0) -> KineticSimulation:
+def credit_cycle_scenario(n_agents: int = 10000, flow_window_size: int = 100, credit_elasticity: float = 0.1, base_interest_rate: float = 0.0) -> KineticSimulation:
     """
     Configures a simulation with dynamic credit creation to study debt cycles.
 
@@ -21,14 +21,14 @@ def credit_cycle_scenario(n_agents: int = 10000, flow_window_size: int = 100, cr
     Returns a configured `KineticSimulation` instance.
     """
     agents = [
-        Household(wealth=np.random.lognormal(mean=2.0, sigma=0.0), money=100.0)
-        for _ in range(n_agents)
+        Household(wealth=np.random.lognormal(mean=2.0, sigma=0.0), money=100.0, flow_window_size=flow_window_size)
+        for _ in range(n_agents) # Pass window size to each agent
     ]
 
     # Primitives for a baseline credit economy
     decay_fn = ConstantDecay(c=0.01, gamma=1.0)
     surplus_fn = ProportionalSurplus(rate=0.02)
-    price_fn = DynamicPrice(p0=1.0, alpha=0.5)
+    price_fn = DynamicPrice(p0=1.0, alpha=1.0)
 
     # Instantiate the macroscopic banking sector
     bank = Bank()
@@ -41,5 +41,5 @@ def credit_cycle_scenario(n_agents: int = 10000, flow_window_size: int = 100, cr
         flow_window_size=flow_window_size,
         bank=bank,
         credit_elasticity=credit_elasticity,
-        interest_rate=interest_rate
+        base_interest_rate=base_interest_rate
     )

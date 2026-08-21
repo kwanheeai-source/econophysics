@@ -7,6 +7,7 @@ from .agents import Agent
 def plot_macro_dynamics(history: List[MacroMetrics], save_path: str = None):
     """Plots the macroscopic indicators over simulation steps."""
     steps = range(len(history))
+    real_wealth = [h.total_real_wealth for h in history]
     wealth = [h.total_wealth for h in history]
     money = [h.total_money for h in history]
     surplus = [h.aggregate_surplus for h in history]
@@ -18,11 +19,12 @@ def plot_macro_dynamics(history: List[MacroMetrics], save_path: str = None):
 
     fig, ax = plt.subplots(2, 2, figsize=(14, 9))
 
-    ax[0, 0].plot(steps, wealth, label='Total Wealth $W(t)$', color='blue', linestyle='-', linewidth=2)
+    ax[0, 0].plot(steps, wealth, label='Nominal Wealth $W(t)$', color='blue', linestyle='-', linewidth=2, alpha=0.5)
+    ax[0, 0].plot(steps, real_wealth, label='Real Wealth $W(t)/P(t)$', color='blue', linestyle='-', linewidth=2.5)
     ax[0, 0].set_title('Wealth Dynamics')
     ax[0, 0].grid(True, alpha=0.5)
     ax[0, 0].tick_params(labelbottom=False, labelleft=False)
-    ax[0, 0].legend()
+    ax[0, 0].legend(loc='upper left')
 
     # Plot Money Supply & Velocity
     ax[0, 1].plot(steps, price_level, label='Price Level $P(t)$', color='crimson', linestyle='-', linewidth=2)
