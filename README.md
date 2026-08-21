@@ -5,10 +5,11 @@ This repository contains a modular, GitHub-ready simulation program written in P
 ## Theoretical Foundation
 This codebase simulates economic dynamics where wealth and money evolve through asymmetric interactions. Rather than relying on traditional equilibrium models, this framework treats the economy as a non-conservative kinetic exchange process:
 
-- **State Space:** Agents exist in a 2D state space defined by real wealth ($w$) and liquid money ($m$).
-- **Surplus Creation:** Agents engage in pairwise transactions under a hard liquidity constraint to generate mutual surplus ($\phi$).
+- **State Space:** Agents exist in a continuous state space defined by real wealth ($w$), liquid money ($m$), and subjective price memory ($s$).
+- **Surplus Creation:** Agents engage in pairwise transactions under a hard liquidity constraint ($m_B \ge p \cdot \phi$) to generate mutual surplus ($\phi$).
 - **Dissipative Decay:** Real wealth continually erodes through a decay function ($\delta$), reflecting depreciation and consumption.
 - **Metabolic Balance:** Macroeconomic outcomes—such as stable laminar flow, cyclic booms/busts, or inequality bifurcations—emerge dynamically from the balance between realized surplus flow and decay.
+- **Endogenous Pricing & Downward Rigidity:** The unit exchange rate $p$ emerges from buyer purchasing power relative to real capacity, anchored by recursive log-memory with downward nominal rigidity.
 
 By treating the economic system as an open, dissipative process, institutional and policy interventions can be modeled as structural transformations of interaction rules.
 
@@ -19,49 +20,68 @@ The codebase is heavily object-oriented and modular, designed to allow researche
 ```text
 2026_econophysics/
 ├── econophysics/
-│   ├── __init__.py          # Makes 'econophysics' a Python package
-│   ├── agents.py            # Agent classes (Household, Corporation, etc.)
-│   ├── metrics.py           # MacroMetrics (W, M, Phi, D, Velocity, NSPR, Price Level)
-│   ├── primitives.py        # Abstract Base Classes & implementations for rules (Surplus, Decay, Price)
-│   ├── scenarios.py         # Simulation scenario definitions (baseline, contrast, etc.)
-│   ├── simulation.py        # Core Kinetic Simulation Engine
-│   └── visualization.py     # Matplotlib plotting logic
-├── main.py                  # Entry point to run scenarios
-├── results/                 # Output directory for saved graphs
+│   ├── __init__.py          # Package initialization
+│   ├── agents.py            # Agent state (w, m, s) and recursive log-memory update
+│   ├── metrics.py           # MacroMetrics (Real & Nominal W, Phi, D, Velocity, NSPR, Price Index)
+│   ├── primitives.py        # Mathematical primitives (DynamicPrice with kinked rigidity, Decay, Surplus)
+│   ├── scenarios.py         # Standardized simulation scenario definitions
+│   ├── simulation.py        # Core Kinetic Simulation Engine (random matching, decay, aggregation)
+│   └── visualization.py     # 5-panel macro dynamics & real/nominal wealth distribution KDEs
+├── main.py                  # Entry point to execute scenarios
+├── results/                 # Output directory for exported high-res figures
 └── requirements.txt         # Dependencies
 ```
 
 ## Simulation Scenarios
 
-The `main.py` script runs four core scenarios defined in `econophysics/scenarios.py`:
+The `main.py` script executes four standardized scenarios defined in `econophysics/scenarios.py`:
 
-1.  **Baseline (Constant Price):** Agents interact with symmetric surplus and constant decay, using a fixed price of 1.0. Results in stable, laminar macro-dynamics.
-2.  **Contrasting (Constant Price):** Wealthier agents decay less and capture more surplus, leading to wealth divergence under a fixed price.
-3.  **Dynamic Price Baseline:** The baseline setup using the new endogenous `DynamicPrice` function. Exhibits a U-shaped price curve, demonstrating a self-stabilizing price-velocity mechanism.
-4.  **Dynamic Price Contrasting:** The inequality setup using the `DynamicPrice` function. Produces emergent stagflation (falling velocity with rising prices) due to wealth concentration.
+1. **Baseline (Constant Price):** Agents interact with symmetric surplus and constant decay ($c = 0.015, \gamma = 1.0$) under fixed price $p = 1.0$, settling into a stationary laminar flow.
+2. **Contrasting (Constant Price):** Wealthier agents experience sub-linear decay ($\gamma = 0.7$) and capture surplus bonuses, demonstrating wealth divergence and rising Gini inequality.
+3. **Dynamic Price Baseline:** Baseline setup with the endogenous `DynamicPrice` primitive, showing self-stabilizing price-velocity co-evolution.
+4. **Dynamic Price Contrasting:** Inequality setup with `DynamicPrice`, demonstrating how wealth concentration activates the liquidity valve and interacts with downward nominal rigidity.
+
+## Mathematical Formulation: Dynamic Pricing with Downward Rigidity
+
+### 1. Instantaneous Pricing Kernel
+The unit price $p$ per unit of realized surplus $\phi$ is determined by the buyer's liquidity intensity relative to real asset capacity:
+$$p = \frac{1}{\bar{s}} \cdot \left( \frac{m_B + \varepsilon}{w_B + \phi + \varepsilon} \cdot \bar{s} \right)^{\alpha(R)}$$
+where:
+- $\bar{s} = \sqrt{s_B s_S} = \exp\left(\frac{1}{2}(\ln s_B + \ln s_S)\right)$ is the geometric bilateral price anchor.
+- $R \equiv \frac{m_B + \varepsilon}{w_B + \phi + \varepsilon} \cdot \bar{s}$ is the normalized buyer purchasing power ratio.
+- $\alpha(R)$ is the **kinked price elasticity**, formalizing downward nominal price rigidity:
+  $$\alpha(R) = \begin{cases} \alpha_{\text{up}} = 0.20 & \text{if } R \ge 1 \quad \text{(Upward flexible)} \\ \alpha_{\text{down}} = 0.005 & \text{if } R < 1 \quad \text{(Downward rigid)} \end{cases}$$
+
+### 2. Recursive Log-Memory Update
+Following each transaction, agents update their internal memory $s$ in log-space via geometric Exponential Moving Average (EMA):
+$$\ln s' = (1 - \lambda) \ln s - \lambda \ln(p + \varepsilon) \iff s' = s^{1 - \lambda} \cdot (p + \varepsilon)^{-\lambda}$$
+Operating in log-space eliminates Jensen's inequality convexity bias ($\mathbb{E}[1/p] > 1/\mathbb{E}[p]$), ensuring scale-invariant neutrality.
+
+### 3. Endogenous Price Index and Nominal Aggregates
+Macroeconomic physical observables are mapped into nominal series via the endogenous price index $\tilde{P}(t) = P(t) / P(0)$:
+- **Nominal Wealth:** $W_{\text{nom}}(t) = W_{\text{real}}(t) \cdot \tilde{P}(t)$
+- **Nominal Surplus:** $\Phi_{\text{nom}}(t) = \Phi_{\text{real}}(t) \cdot \tilde{P}(t)$
+- **Nominal Decay:** $D_{\text{nom}}(t) = D_{\text{real}}(t) \cdot \tilde{P}(t)$
 
 ## Version History & Fixes
 
-### v1.3.0 - Endogenous Price Dynamics & Emergent Phenomena
-- **Dynamic Price Primitive:** Introduced a `DynamicPrice` function where the transaction price emerges endogenously from agent states and the generated surplus: `p ~ ((m_i * φ) / w_j)^α`. This replaces the artificial fixed-price mechanism and creates a tight feedback loop between real economic activity and monetary values.
-- **New Scenarios:** Added `dynamic_price_baseline_scenario` and `dynamic_price_contrasting_scenario` to test and isolate the new price dynamics.
+### v1.3.0 - Endogenous Price Dynamics & Asymmetric Downward Rigidity
+- **Buyer-Anchored Kinked Pricing Kernel:** Anchored pricing to buyer purchasing power ($w_B$) with kinked elasticity ($\alpha_{\text{up}} = 0.20, \alpha_{\text{down}} = 0.005$) to model downward nominal price rigidity.
+- **Geometric Log-Memory EMA:** Implemented log-space recursive memory updates on $s_i(t)$ with geometric bilateral anchor $\bar{s} = \sqrt{s_B s_S}$, preventing artificial deflationary drift.
+- **Real vs. Nominal Observables:** Disentangled real physical output from nominal monetary values using the volume-weighted price deflator $\tilde{P}(t)$.
+- **5-Panel Macro Visualization:** Rebuilt `plot_macro_dynamics` into a 5-panel layout with Real/Nominal twin axes and dedicated real/nominal wealth distribution plots.
 
-### v1.2.0 - Robust Metrics and Scenario Refactoring
-- **Robust Flow Metrics:** Implemented a moving average window for calculating flow-based statistics ($\Phi(t)$, $D(t)$, and money exchanged). This smooths out single-step noise and provides a clearer signal of the system's underlying dynamics.
-- **New Price Level Metric:** Added a `price_level` metric, calculated as the ratio of money exchanged to surplus generated over the moving window. This provides an emergent measure of the "cost" of creating real value in the simulation.
-- **Codebase Hardening:** Added a safeguard to the `AsymmetricWealthSurplus` primitive to prevent negative surplus splits, ensuring model stability under high asymmetry.
+### v1.2.0 - Robust Metrics and Moving Window Flow Smoothing
+- **Flow Metrics:** Implemented moving average windows for $\Phi(t)$, $D(t)$, and transaction flows.
+- **Price Level Metric:** Added direct transaction-weighted aggregate price level tracking $P(t) = \Delta M_{\text{trans}} / \Phi_{\text{real}}$.
 
 ### v1.1.0 - Advanced Macro Observables & Graphing
-- **Net Surplus Participation Rate (NSPR):** Added NSPR tracking to calculate the "unemployment" equivalent (the fraction of agents whose expected surplus exceeds decay). 
-- **Wealth Evolution Snapshots:** Transitioned from plotting static final distributions to plotting step-histogram evolution (e.g., Step 250, 500, 750, 1000) using overlaid step plots to visualize the flow of wealth distributions over time.
-- **Automated PNG Export:** Configured the visualization engine to automatically save high-resolution graphs to the `results/` folder for use in papers and presentations.
-- **Simulation Engine Hooks:** Introduced `pre_step_hooks` in the core engine to cleanly apply systemic interventions (like wealth-to-money swaps or taxes) at each timestep without bloating the core SDE.
-- **Environment Fixes:** Restructured the repository into a proper Python package (`econophysics/`) to resolve relative import paths and `ModuleNotFoundError` issues.
+- **Net Surplus Participation Rate (NSPR):** Added NSPR tracking to calculate the economic participation fraction ($\phi_i > \delta_i$).
+- **Wealth Evolution Snapshots:** Multi-step KDE density tracking across time.
 
 ### v1.0.0 - Initial Kinetic Engine
-- Established the core architectural separation of `Agent`, `Primitives`, and `KineticSimulation`.
-- Implemented the Fokker-Planck/Boltzmann inspired collision operator $C[f]$ and decay operator $D[f]$.
-- Created the `MacroMetrics` aggregator to measure $W(t)$, $M(t)$, $\Phi(t)$, and $V(t)$.
+- Established core architectural separation of `Agent`, `Primitives`, and `KineticSimulation`.
+- Non-conservative Fokker-Planck/Boltzmann collision operator $C[f]$ and dissipative decay operator $D[f]$.
 
 ## Installation and Usage
 
@@ -81,14 +101,10 @@ The `main.py` script runs four core scenarios defined in `econophysics/scenarios
    python main.py
    ```
    
-Graphs will be displayed on screen during the run and automatically saved in the newly generated `results/` directory.
-
-## Extending the Model
-
-To test new economic theories, extend the abstract classes in `econophysics/primitives.py`:
-- Subclass `SurplusFunction` to change how value is created.
-- Subclass `DecayFunction` to alter how wealth dissipates.
-- Subclass `MatchingKernel` to change the probability of agent interactions (e.g., network clustering or geography).
+Figures will be automatically exported to the `results/` directory:
+- `{scenario}_macro.png`: 5-panel macroeconomic dynamics.
+- `{scenario}_real_wealth.png`: Evolution of real wealth distributions.
+- `{scenario}_nominal_wealth.png`: Evolution of nominal wealth distributions.
 
 ## Citation
 If you use this codebase, please cite:
