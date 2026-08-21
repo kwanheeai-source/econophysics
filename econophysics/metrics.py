@@ -13,8 +13,8 @@ class MacroMetrics:
     total_money: float        # M(t)
     aggregate_surplus: float  # Averaged Phi(t)
     aggregate_decay: float    # Averaged D(t)
-    velocity: float           # V(t) = Averaged Phi(t) / M(t) - purchasing power of money
-    price_level: float        # P(t) = Emergent average transaction price
+    velocity: float           # V(t) = Delta M_trans(t) / M(t) - Monetary turnover
+    price_level: float        # P(t) = Emergent average unit transaction price
     nspr: float               # Net Surplus Participation Rate
 
     @staticmethod
@@ -22,8 +22,8 @@ class MacroMetrics:
         total_wealth = sum(a.wealth for a in agents)
         total_money = sum(a.money for a in agents)
         
-        # Velocity V(t) = Phi(t) / M(t)
-        velocity = avg_surplus / total_money if total_money > 0 else 0.0
+        # Monetary Velocity V(t) = Delta M_trans(t) / M(t)
+        velocity = avg_money_exchanged / total_money if total_money > 0 else 0.0
         
         # Emergent Price Level P(t) is the direct average of transaction prices
         price_level = avg_price_level if not np.isnan(avg_price_level) else 0.0

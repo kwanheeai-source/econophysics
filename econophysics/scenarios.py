@@ -34,21 +34,21 @@ def baseline_scenario(n_agents: int = 10000, flow_window_size: int = 100) -> Kin
     )
 
 
-def dynamic_price_baseline_scenario(n_agents: int = 10000, flow_window_size: int = 100) -> KineticSimulation:
+def dynamic_price_baseline_scenario(n_agents: int = 10000, flow_window_size: int = 100, alpha: float = 0.5, lambda_decay: float = 0.1) -> KineticSimulation:
     """
-    Configures a baseline simulation using the endogenous DynamicPrice primitive.
+    Configures a baseline simulation using the endogenous DynamicPrice primitive with recursive memory stickiness.
     
     Returns a configured `KineticSimulation` instance.
     """
     agents = [
-        Household(wealth=np.random.lognormal(mean=2.0, sigma=0.0), money=100.0)
+        Household(wealth=np.random.lognormal(mean=2.0, sigma=0.0), money=100.0, memory_s=1.0)
         for _ in range(n_agents)
     ]
 
     # Primitives for Laminar Flow with Dynamic Pricing
     decay_fn = ConstantDecay(c=0.01, gamma=1.0)
     surplus_fn = ProportionalSurplus(rate=0.02)
-    price_fn = DynamicPrice(p0=1.0, alpha=0.5)
+    price_fn = DynamicPrice(alpha=alpha, lambda_decay=lambda_decay)
 
     return KineticSimulation(
         agents=agents,
@@ -59,21 +59,21 @@ def dynamic_price_baseline_scenario(n_agents: int = 10000, flow_window_size: int
     )
 
 
-def dynamic_price_contrasting_scenario(n_agents: int = 10000, flow_window_size: int = 100) -> KineticSimulation:
+def dynamic_price_contrasting_scenario(n_agents: int = 10000, flow_window_size: int = 100, alpha: float = 0.5, lambda_decay: float = 0.1) -> KineticSimulation:
     """
-    Configures an inequality simulation using the endogenous DynamicPrice primitive.
+    Configures an inequality simulation using the endogenous DynamicPrice primitive with recursive memory stickiness.
     
     Returns a configured `KineticSimulation` instance.
     """
     agents = [
-        Household(wealth=np.random.lognormal(mean=2.0, sigma=0.0), money=100.0)
+        Household(wealth=np.random.lognormal(mean=2.0, sigma=0.0), money=100.0, memory_s=1.0)
         for _ in range(n_agents)
     ]
 
     # Primitives for Inequality with Dynamic Pricing
     decay_fn = WealthDependentDecay(c=0.01, gamma=0.7)
     surplus_fn = AsymmetricWealthSurplus(rate=0.02, asymmetry_factor=0.001)
-    price_fn = DynamicPrice(p0=1.0, alpha=0.5)
+    price_fn = DynamicPrice(alpha=alpha, lambda_decay=lambda_decay)
 
     return KineticSimulation(
         agents=agents,

@@ -73,6 +73,13 @@ class KineticSimulation:
                     buyer.money -= cost
                     seller.money += cost
                     
+                    # Apply post-trade recursive memory update
+                    if hasattr(self.price_fn, 'lambda_decay'):
+                        lambda_decay = self.price_fn.lambda_decay
+                        eps = getattr(self.price_fn, 'epsilon', 1e-6)
+                        buyer.update_memory(price, lambda_decay=lambda_decay, epsilon=eps)
+                        seller.update_memory(price, lambda_decay=lambda_decay, epsilon=eps)
+                    
                     step_surplus += surplus
                     step_money_exchanged += cost
                     step_prices.append(price)

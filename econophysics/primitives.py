@@ -65,20 +65,35 @@ class ConstantPrice(PriceFunction):
 
 class DynamicPrice(PriceFunction):
     """
-    Computes price dynamically based on buyer's liquidity and seller's wealth,
-    as defined in the follow-up paper.
-    p(i, j) = p0 * (max(eps, m_i) / (w_j + eps))^alpha
-    p(i, j) = p0 * ( (max(eps, m_i) * phi) / (w_j + eps) )^alpha
+    Microscopic Surplus-Driven Price with Recursive Memory Stickiness:
+    
+        p = (1 / s_bar) * ( ((m_B + eps) / (w_S + phi + eps)) * s_bar )^alpha
+        
+    where:
+        - s_bar = 0.5 * (s_B + s_S): Bilateral trailing surplus-to-money anchor.
+        - w_S + phi: Total asset capacity and surplus potential offered by seller.
+        - alpha in [0, 1]: Price sensitivity to immediate supply/demand imbalance.
+        - lambda_decay in (0, 1): Memory decay rate for post-trade recursive update.
+        - epsilon > 0: Numerical regularizer.
     """
-    def __init__(self, p0: float = 1.0, alpha: float = 0.5, epsilon: float = 1e-6):
-        self.p0 = p0
+    def __init__(self, alpha: float = 0.5, lambda_decay: float = 0.1, epsilon: float = 1e-6):
         self.alpha = alpha
+        self.lambda_decay = lambda_decay
         self.epsilon = epsilon
 
     def compute(self, buyer: Agent, seller: Agent, surplus: float) -> float:
-        numerator = max(self.epsilon, buyer.money) * surplus
-        denominator = seller.wealth + self.epsilon
-        return self.p0 * ((numerator / denominator) ** self.alpha)
+        # Bilateral trailing surplus-to-money anchor
+        s_bar = 0.5 * (buyer.memory_s + seller.memory_s)
+        s_bar = max(self.epsilon, s_bar)
+        
+        # Dimensionless ratio of buyer liquidity to seller capacity
+        numerator = (buyer.money + self.epsilon) * s_bar
+        denominator = seller.wealth + surplus + self.epsilon
+        ratio = max(0.0, numerator / denominator)
+        
+        # Instantaneous transaction price
+        price = (1.0 / s_bar) * (ratio ** self.alpha)
+        return max(self.epsilon, price)
 
 class WealthDependentDecay(DecayFunction):
     """Decay where the proportional rate is lower for wealthier agents."""
