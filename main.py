@@ -43,9 +43,9 @@ def main():
     N_AGENTS = 10000
     STEPS = 2000
     FLOW_WINDOW = 10
-    CREDIT_ELASTICITY = 0.10 # Calibrated credit elasticity parameter mu
-    HIGH_CREDIT_ELASTICITY = 0.30 # Higher elasticity to demonstrate boom-bust momentum
-    INTEREST_RATE = 0.001 # 0.1% per step (25% annual rate equivalent)
+    CREDIT_ELASTICITY = 0.70 # Calibrated credit elasticity parameter mu
+    HIGH_CREDIT_ELASTICITY = 1.20 # Higher elasticity to demonstrate boom-bust momentum
+    INTEREST_RATE = 0.0005 # 0.05% per step (12.5% annual rate equivalent)
 
     # --- Scenario 1: Credit Cycle without Interest Rate ---
     print("\n--- Running Credit Cycle Simulation (No Interest) ---")
@@ -82,10 +82,10 @@ def main():
     scenario_fn_macroprudential = lambda: scenarios.macroprudential_policy_scenario(
         n_agents=N_AGENTS,
         flow_window_size=FLOW_WINDOW,
-        credit_elasticity=0.15,
-        base_interest_rate=0.0005,
-        inflation_target=0.001,
-        inflation_reaction_kappa=0.10
+        credit_elasticity=CREDIT_ELASTICITY,
+        base_interest_rate=INTEREST_RATE,
+        inflation_target=0.0002,
+        inflation_reaction_kappa=0.50
     )
     run_and_visualize("macroprudential_policy", scenario_fn_macroprudential, steps=STEPS)
 
