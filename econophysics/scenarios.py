@@ -16,7 +16,7 @@ def credit_cycle_scenario(
     base_interest_rate: float = 0.0,
     inflation_target: float = 0.02,
     inflation_reaction_kappa: float = 0.0,
-    alpha_up: float = 0.20,
+    alpha_up: float = 0.50,
     alpha_down: float = 0.005,
     lambda_decay: float = 0.05
 ) -> KineticSimulation:
@@ -65,7 +65,7 @@ def macroprudential_policy_scenario(
     base_interest_rate: float = 0.0005,
     inflation_target: float = 0.0002,
     inflation_reaction_kappa: float = 0.50,
-    alpha_up: float = 0.20,
+    alpha_up: float = 0.50,
     alpha_down: float = 0.005,
     lambda_decay: float = 0.05
 ) -> KineticSimulation:
