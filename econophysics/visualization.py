@@ -5,72 +5,108 @@ from .metrics import MacroMetrics
 from .agents import Agent
 
 def plot_macro_dynamics(history: List[MacroMetrics], save_path: str = None):
-    """Plots the macroscopic indicators over simulation steps."""
+    """Plots macroscopic indicators in a 5-panel layout separating Real, Nominal, and Credit flows with twin-axes."""
     steps = range(len(history))
-    real_wealth = [h.total_real_wealth for h in history]
-    wealth = [h.total_wealth for h in history]
+    real_wealth = [h.total_wealth for h in history]
+    nom_wealth = [h.nominal_wealth for h in history]
     money = [h.total_money for h in history]
-    surplus = [h.aggregate_surplus for h in history]
-    decay = [h.aggregate_decay for h in history]
+    liabilities = [h.total_liabilities for h in history]
+    interest_rate = [h.interest_rate for h in history]
+    real_surplus = [h.aggregate_surplus for h in history]
+    nom_surplus = [h.nominal_surplus for h in history]
+    real_decay = [h.aggregate_decay for h in history]
+    nom_decay = [h.nominal_decay for h in history]
     velocity = [h.velocity for h in history]
-    price_level = [h.price_level for h in history]
+    price_index = [h.price_index for h in history]
     nspr = [h.nspr for h in history]
-    wealth_growth = [w - wealth[0] for w in wealth]
 
-    fig, ax = plt.subplots(2, 2, figsize=(14, 9))
+    fig = plt.figure(figsize=(18, 10))
 
-    ax[0, 0].plot(steps, wealth, label='Nominal Wealth $W(t)$', color='blue', linestyle='-', linewidth=2, alpha=0.5)
-    ax[0, 0].plot(steps, real_wealth, label='Real Wealth $W(t)/P(t)$', color='blue', linestyle='-', linewidth=2.5)
-    ax[0, 0].set_title('Wealth Dynamics')
-    ax[0, 0].grid(True, alpha=0.5)
-    ax[0, 0].tick_params(labelbottom=False, labelleft=False)
-    ax[0, 0].legend(loc='upper left')
+    # [0, 0] Wealth Dynamics (Twin Axis: Real on left, Nominal on right)
+    ax1 = plt.subplot2grid((2, 6), (0, 0), colspan=2)
+    l1 = ax1.plot(steps, real_wealth, label='Real Wealth $W_{\\mathrm{real}}$', color='blue', linestyle='-', linewidth=2.5)
+    ax1.set_title('Wealth Dynamics (Real & Nominal)')
+    ax1.set_ylabel('Real Wealth $W_{\\mathrm{real}}$', color='blue')
+    ax1.tick_params(axis='y', labelcolor='blue')
+    ax1.tick_params(labelbottom=False)
+    ax1.grid(True, alpha=0.4)
 
-    # Plot Money Supply & Velocity
-    ax[0, 1].plot(steps, price_level, label='Price Level $P(t)$', color='crimson', linestyle='-', linewidth=2)
-    ax[0, 1].set_title('Monetary Dynamics')
-    ax[0, 1].set_ylabel('Price Level', color='crimson')
-    ax[0, 1].tick_params(labelbottom=False, labelleft=False)
-    ax[0, 1].grid(True, alpha=0.5)
-    ax[0, 1].legend(loc='upper left')
+    ax1_twin = ax1.twinx()
+    l2 = ax1_twin.plot(steps, nom_wealth, label='Nominal Wealth $W_{\\mathrm{nom}}$', color='royalblue', linestyle='--', linewidth=2, alpha=0.85)
+    ax1_twin.set_ylabel('Nominal Wealth $W_{\\mathrm{nom}}$', color='royalblue')
+    ax1_twin.tick_params(axis='y', labelcolor='royalblue')
+    
+    lines1 = l1 + l2
+    ax1.legend(lines1, [l.get_label() for l in lines1], loc='upper left')
 
-    ax_01_twin = ax[0, 1].twinx()
-    ax_01_twin.plot(steps, velocity, label='Velocity $V(t)$', color='purple', linestyle='--', linewidth=2.5, alpha=0.8)
-    ax_01_twin.set_ylabel('Velocity', color='purple')
-    ax_01_twin.tick_params(labelright=False, labelleft=False)
-    ax_01_twin.legend(loc='upper right')
+    # [0, 1] Monetary Dynamics: Price Index (left) & Velocity (right)
+    ax2 = plt.subplot2grid((2, 6), (0, 2), colspan=2)
+    l3 = ax2.plot(steps, price_index, label='Price Index $\\tilde{P}(t)$', color='crimson', linestyle='-', linewidth=2)
+    ax2.axhline(1.0, color='gray', linestyle=':', alpha=0.6, label='Base Index ($1.0$)')
+    ax2.set_title('Monetary Dynamics')
+    ax2.set_ylabel('Price Index $\\tilde{P}(t) = P(t)/P(0)$', color='crimson')
+    ax2.tick_params(axis='y', labelcolor='crimson')
+    ax2.tick_params(labelbottom=False)
+    ax2.grid(True, alpha=0.4)
 
-    ax[1, 0].plot(steps, surplus, label='Surplus $\Phi(t)$', color='orange', linestyle='-', linewidth=2)
-    ax[1, 0].plot(steps, decay, label='Decay $D(t)$', color='red', linestyle='-.', linewidth=2)
-    ax[1, 0].set_title('Metabolic Balance ($\Phi$ vs $D$)')
-    ax[1, 0].grid(True, alpha=0.5)
-    ax[1, 0].tick_params(labelbottom=False, labelleft=False)
-    ax[1, 0].legend()
+    ax2_twin = ax2.twinx()
+    l4 = ax2_twin.plot(steps, velocity, label='Velocity $V(t)$', color='purple', linestyle='--', linewidth=2.5, alpha=0.8)
+    ax2_twin.set_ylabel('Monetary Velocity $V(t)$', color='purple')
+    ax2_twin.tick_params(axis='y', labelcolor='purple')
+    
+    lines2 = l3 + l4
+    ax2.legend(lines2, [l.get_label() for l in lines2], loc='upper left')
 
-    # Plot Net Accumulated Wealth Growth on primary y-axis
-    ax[1, 1].plot(steps, wealth_growth, label='Net Wealth Growth', color='dodgerblue', linestyle='-', linewidth=2)
-    ax[1, 1].set_title('Net Wealth Growth & NSPR')
-    ax[1, 1].set_ylabel('Net Wealth Growth ($\Delta W$)', color='dodgerblue')
-    ax[1, 1].tick_params(labelbottom=False, labelleft=False)
-    ax[1, 1].grid(True, alpha=0.5)
+    # [0, 2] Credit & Interest Dynamics: Money & Debt (left) vs Interest Rate (right)
+    ax3 = plt.subplot2grid((2, 6), (0, 4), colspan=2)
+    l5 = ax3.plot(steps, money, label='Circulating Money $M(t)$', color='green', linestyle='-', linewidth=2)
+    l6 = ax3.plot(steps, liabilities, label='Total Debt $L(t)$', color='red', linestyle='--', linewidth=2)
+    ax3.set_title('Credit & Interest Policy Dynamics')
+    ax3.set_ylabel('Nominal Balance', color='green')
+    ax3.tick_params(axis='y', labelcolor='green')
+    ax3.tick_params(labelbottom=False)
+    ax3.grid(True, alpha=0.4)
 
-    # Plot NSPR on secondary y-axis
-    ax_11_twin = ax[1, 1].twinx()
-    ax_11_twin.plot(steps, nspr, label='NSPR', color='teal', linestyle=':', linewidth=2.5)
-    ax_11_twin.set_ylabel('NSPR (Agent Fraction)', color='teal')
-    ax_11_twin.tick_params(axis='y', labelcolor='teal')
-    ax_11_twin.set_ylim(0, 1)
+    ax3_twin = ax3.twinx()
+    l7 = ax3_twin.plot(steps, interest_rate, label='Interest Rate $r(t)$', color='darkorange', linestyle='-.', linewidth=2)
+    ax3_twin.set_ylabel('Interest Rate $r(t)$', color='darkorange')
+    ax3_twin.tick_params(axis='y', labelcolor='darkorange')
+
+    lines3 = l5 + l6 + l7
+    ax3.legend(lines3, [l.get_label() for l in lines3], loc='upper left')
+
+    # [1, 0] Real Metabolic Balance (Phi_real vs D_real)
+    ax4 = plt.subplot2grid((2, 6), (1, 0), colspan=3)
+    ax4.plot(steps, real_surplus, label='Real Surplus $\\Phi_{\\mathrm{real}}(t)$', color='orange', linestyle='-', linewidth=2.5)
+    ax4.plot(steps, real_decay, label='Real Decay $D_{\\mathrm{real}}(t)$', color='red', linestyle='-.', linewidth=2.5)
+    ax4.set_title('Real Metabolic Balance ($\Phi_{\\mathrm{real}}$ vs $D_{\\mathrm{real}}$)')
+    ax4.set_ylabel('Real Rate (Goods / step)')
+    ax4.set_xlabel('Simulation Step ($t$)')
+    ax4.grid(True, alpha=0.4)
+    ax4.legend(loc='upper right')
+
+    # [1, 1] Nominal Metabolic Balance (Phi_nom vs D_nom)
+    ax5 = plt.subplot2grid((2, 6), (1, 3), colspan=3)
+    ax5.plot(steps, nom_surplus, label='Nominal Surplus $\\Phi_{\\mathrm{nom}}(t)$', color='gold', linestyle='-', linewidth=2.5)
+    ax5.plot(steps, nom_decay, label='Nominal Decay $D_{\\mathrm{nom}}(t)$', color='indianred', linestyle='-.', linewidth=2.5)
+    ax5.set_title('Nominal Metabolic Balance ($\Phi_{\\mathrm{nom}}$ vs $D_{\\mathrm{nom}}$)')
+    ax5.set_ylabel('Nominal Rate (USD / step)')
+    ax5.set_xlabel('Simulation Step ($t$)')
+    ax5.grid(True, alpha=0.4)
+    ax5.legend(loc='upper right')
     
     plt.tight_layout()
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
-        plt.close(fig) # Explicitly close the figure after saving
+        plt.close(fig)
+    else:
+        plt.show()
 
-def plot_wealth_distribution(agents: List[Agent], title="Wealth Distribution $f(w, m, t)$", save_path: str = None):
+def plot_wealth_distribution(agents: List[Agent], title="Wealth Distribution $f(w, m, t)$", xlabel: str = 'Wealth ($w$)', save_path: str = None):
+    fig = plt.figure(figsize=(8, 5))
     wealths = [a.wealth for a in agents]
     # Filter out potential non-finite values for robustness
     clean_wealths = [w for w in wealths if w is not None and -1e10 < w < 1e10]
-    plt.figure(figsize=(8, 5))
     
     if clean_wealths:
         data_arr = np.asarray(clean_wealths)
@@ -90,17 +126,17 @@ def plot_wealth_distribution(agents: List[Agent], title="Wealth Distribution $f(
         plt.fill_between(x_grid, kde, alpha=0.4, color='royalblue')
         
     plt.title(title)
-    plt.xlabel('Wealth ($w$)')
+    plt.xlabel(xlabel)
     plt.ylabel('Agent Density')
     plt.grid(True, alpha=0.5)
-    plt.tick_params(labelbottom=False, labelleft=False)
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
-        plt.close(plt.gcf()) # Explicitly close the current figure
+        plt.close(fig)
+    else:
+        plt.show()
 
-def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution", save_path: str = None):
-    fig = plt.figure(figsize=(10, 6)) # Capture the figure object
-
+def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution", xlabel: str = 'Wealth ($w$)', save_path: str = None):
+    fig = plt.figure(figsize=(10, 6))
     
     colors = plt.cm.viridis(np.linspace(0.1, 0.9, len(snapshots)))
     linestyles = ['-', '--', '-.', ':'] * (len(snapshots) // 4 + 1)
@@ -132,14 +168,16 @@ def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution"
     
     if len(max_kdes) > 1:
         sorted_peaks = sorted(max_kdes, reverse=True)
-        plt.ylim(0, sorted_peaks[1] * 1.1)
+        if sorted_peaks[1] > 0:
+            plt.ylim(0, sorted_peaks[1] * 1.15)
 
     plt.title(title)
-    plt.xlabel('Wealth ($w$)')
+    plt.xlabel(xlabel)
     plt.ylabel('Agent Density')
     plt.legend()
     plt.grid(True, alpha=0.5)
-    plt.tick_params(labelbottom=False, labelleft=False)
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
-        plt.close(fig) # Explicitly close the figure after saving
+        plt.close(fig)
+    else:
+        plt.show()

@@ -96,24 +96,37 @@ class KineticSimulation:
 
                 surplus_b, surplus_s = self.surplus_fn.split(surplus, buyer, seller)
 
-                # --- New Microscopic Credit/Deleveraging Kernel ---
+                # --- Microscopic Credit/Deleveraging Kernel (Eq. 4) ---
                 if self.bank is not None and self.credit_elasticity > 0:
                     # Calculate buyer's moving average surplus (phi_bar_i)
                     phi_bar_i = np.mean(buyer.surplus_history) if buyer.surplus_history else 0.0
                     
-                    # Equation (4): Unified Credit Kernel
-                    # Δl_i = μ * (φ - φ_bar_i - r * l_i) * (w_i / (m_i + l_i + ε))
-                    # The damping term m_i should reflect the buyer's state *before* the transaction.
-                    money_before_tx = buyer.money
+                    # Net Surplus Driver: (phi - phi_bar_i - r * l_i)
                     net_surplus_driver = surplus - phi_bar_i - (self.interest_rate * buyer.liabilities)
-                    balance_sheet_damping = buyer.wealth / (money_before_tx + buyer.liabilities + self.epsilon)
+                    
+                    # Balance-Sheet Friction Damping: w_i / (|m_i| + l_i + eps)
+                    money_before_tx = buyer.money
+                    damping_denom = max(self.epsilon, abs(money_before_tx) + buyer.liabilities + self.epsilon)
+                    balance_sheet_damping = max(0.0, buyer.wealth) / damping_denom
                     
                     delta_li = self.credit_elasticity * net_surplus_driver * balance_sheet_damping
                     
-                    # Apply the change to the buyer's balance sheet
-                    # This can be positive (credit creation) or negative (deleveraging)
+                    # Boundary condition: l_i >= 0 (cannot deleverage beyond zero debt)
+                    if delta_li < 0.0:
+                        delta_li = max(-buyer.liabilities, delta_li)
+                    
+                    # Double-entry accounting ledger update
                     buyer.money += delta_li
                     buyer.liabilities += delta_li
+
+                # Apply post-trade recursive memory update
+                if hasattr(self.price_fn, 'lambda_decay'):
+                    lambda_decay = self.price_fn.lambda_decay
+                    eps = getattr(self.price_fn, 'epsilon', 1e-6)
+                    if hasattr(buyer, 'update_memory'):
+                        buyer.update_memory(price, lambda_decay=lambda_decay, epsilon=eps)
+                    if hasattr(seller, 'update_memory'):
+                        seller.update_memory(price, lambda_decay=lambda_decay, epsilon=eps)
 
                 individual_surplus[buyer.id] += surplus_b
                 individual_surplus[seller.id] += surplus_s
@@ -155,13 +168,19 @@ class KineticSimulation:
         self._money_exchanged_history.append(step_money_exchanged)
         self._prices_history.append(np.mean(step_prices) if step_prices else np.nan)
 
-        avg_surplus = np.mean(self._surplus_history)
-        avg_decay = np.mean(self._decay_history)
-        avg_money_exchanged = np.mean(self._money_exchanged_history)
-        avg_price_level = np.nanmean(self._prices_history)
+        avg_surplus = float(np.mean(self._surplus_history))
+        avg_decay = float(np.mean(self._decay_history))
+        avg_money_exchanged = float(np.mean(self._money_exchanged_history))
+        valid_prices = [p for p in self._prices_history if not np.isnan(p)]
+        avg_price_level = float(np.mean(valid_prices)) if valid_prices else 1.0
 
         # 5. Macroscopic Aggregation using averaged flows
-        self.history.append(MacroMetrics.compute(self.agents, self.bank, avg_surplus, avg_decay, nspr, avg_money_exchanged, avg_price_level, inflation))
+        initial_price = self.history[0].price_level if self.history and self.history[0].price_level > 0 else avg_price_level
+        self.history.append(MacroMetrics.compute(
+            self.agents, self.bank, avg_surplus, avg_decay, nspr, 
+            avg_money_exchanged, avg_price_level, inflation, 
+            interest_rate=self.interest_rate, initial_price=initial_price
+        ))
 
     def run(self, steps: int, num_snapshots: int = 4):
         record_steps = {max(1, int(steps * (i + 1) / num_snapshots)) for i in range(num_snapshots)}
@@ -173,4 +192,11 @@ class KineticSimulation:
                 print(f"  -> Step {step}/{steps} completed")
             
             if step in record_steps:
-                self.wealth_snapshots[step] = [a.wealth for a in self.agents]
+                p_idx = self.history[-1].price_index if self.history else 1.0
+                if not hasattr(self, 'real_wealth_snapshots'):
+                    self.real_wealth_snapshots = {}
+                if not hasattr(self, 'nominal_wealth_snapshots'):
+                    self.nominal_wealth_snapshots = {}
+                self.real_wealth_snapshots[step] = [a.wealth for a in self.agents]
+                self.nominal_wealth_snapshots[step] = [a.wealth * p_idx for a in self.agents]
+                self.wealth_snapshots[step] = self.real_wealth_snapshots[step]

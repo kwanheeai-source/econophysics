@@ -1,95 +1,86 @@
-# Econophysics Simulation: A Non-Conservative Kinetic Framework
+# Econophysics Simulation: A Non-Conservative Kinetic Framework (v2.0 Credit Dynamics)
 
-This repository contains a modular, GitHub-ready simulation program written in Python, based on the paper **"A Non-Conservative Kinetic Framework for Econophysics"** by Kwanhee Lee.
+This repository contains a modular, GitHub-ready simulation program written in Python, based on the research series **"A Non-Conservative Kinetic Framework for Econophysics"** by Kwanhee Lee.
 
 ## Theoretical Foundation
-This codebase simulates economic dynamics where wealth and money evolve through asymmetric interactions. Rather than relying on traditional equilibrium models, this framework treats the economy as a non-conservative kinetic exchange process:
 
-- **State Space:** Agents exist in a 2D state space defined by real wealth ($w$) and liquid money ($m$).
-- **Surplus Creation:** Agents engage in pairwise transactions under a hard liquidity constraint to generate mutual surplus ($\phi$).
-- **Dissipative Decay:** Real wealth continually erodes through a decay function ($\delta$), reflecting depreciation and consumption.
-- **Metabolic Balance:** Macroeconomic outcomes—such as stable laminar flow, cyclic booms/busts, or inequality bifurcations—emerge dynamically from the balance between realized surplus flow and decay.
+This codebase simulates economic dynamics where wealth, money, and credit co-evolve through asymmetric pairwise collisions and banking operations:
 
-By treating the economic system as an open, dissipative process, institutional and policy interventions can be modeled as structural transformations of interaction rules.
+- **4D Microscopic State Space:** Agents exist in a continuous balance-sheet coordinate space:
+  $$\mathbf{x}_i(t) = \big( w_i(t), \, m_i(t), \, l_i(t), \, s_i(t) \big) \in \mathbb{R}_{\ge0} \times \mathbb{R} \times \mathbb{R}_{\ge0} \times \mathbb{R}_{>0}$$
+  - $w_i(t) \ge 0$: Real Wealth Stock (erodes via non-linear decay $\delta(w)$).
+  - $m_i(t) \in \mathbb{R}$: Liquid Ledger Money (accommodates positive deposits and overdrafts).
+  - $l_i(t) \ge 0$: Nominal Liabilities (outstanding debt claims).
+  - $s_i(t) > 0$: Trailing subjective price memory (conversion expectation).
+
+- **Macroscopic Banking Sector:** The centralized banking sector aggregates individual balance sheets:
+  $$\mathbf{X}_B(t) = \big( A_B(t), \, L_B(t), \, R(t), \, \Theta(R) \big) \in \mathbb{R}_{\ge0}^4$$
+  - $A_B(t) = \sum_i l_i(t)$: Aggregate Bank Assets (loans extended).
+  - $L_B(t) = \sum_{m_i > 0} m_i(t)$: Aggregate Bank Liabilities (deposits held).
+  - $R(t) = \frac{L_B(t) - A_B(t)}{L_B(t) + \varepsilon}$: Systemic reserve/capital ratio.
+  - $\Theta(R) = \max(0, R(t))$: Regulatory credit availability indicator.
+
+- **Unified Credit & Deleveraging Kernel:**
+  $$\Delta l_i = \mu \cdot \left( \phi(\mathbf{x}_i, \mathbf{x}_j) - \bar{\phi}_i(t) - r(t) \cdot l_i(t) \right) \cdot \frac{w_i(t)}{|m_i(t)| + l_i(t) + \varepsilon}$$
+  - Directional sentiment switcher: $\Delta l_i > 0$ during surplus growth momentum; $\Delta l_i < 0$ during debt drag.
+  - Boundary condition: $\Delta l_i \ge -l_i$ to ensure non-negative liabilities ($l_i \ge 0$).
+  - Double-entry accounting ledger update: $m_i' = m_i + \Delta l_i$, $l_i' = l_i + \Delta l_i$.
+
+- **Buyer-Anchored Kinked Dynamic Pricing:**
+  $$p = \frac{1}{\bar{s}} \cdot \left( \frac{m_B + \varepsilon}{w_B + \phi + \varepsilon} \cdot \bar{s} \right)^{\alpha(R)}$$
+  with downward nominal rigidity ($\alpha_{\text{up}} = 0.20, \, \alpha_{\text{down}} = 0.005$) and recursive log-EMA memory updates.
 
 ## Project Structure
-
-The codebase is heavily object-oriented and modular, designed to allow researchers to easily swap out mathematical primitives (collision kernels, decay logic, etc.) without rebuilding the simulation engine.
 
 ```text
 2026_econophysics/
 ├── econophysics/
-│   ├── __init__.py          # Makes 'econophysics' a Python package
-│   ├── agents.py            # Agent classes (Household, Corporation, etc.)
-│   ├── metrics.py           # MacroMetrics (W, M, Phi, D, Velocity, NSPR, Price Level)
-│   ├── primitives.py        # Abstract Base Classes & implementations for rules (Surplus, Decay, Price)
-│   ├── scenarios.py         # Simulation scenario definitions (baseline, contrast, etc.)
-│   ├── simulation.py        # Core Kinetic Simulation Engine
-│   └── visualization.py     # Matplotlib plotting logic
-├── main.py                  # Entry point to run scenarios
-├── results/                 # Output directory for saved graphs
+│   ├── __init__.py          # Package initialization
+│   ├── agents.py            # 4D Agent balance-sheet state (w, m, l, s) & log-EMA memory
+│   ├── macro_agents.py      # Macroscopic Bank sector (A_B, L_B, R, Theta)
+│   ├── metrics.py           # MacroMetrics (Real/Nominal series, P_tilde, Debt, Interest)
+│   ├── primitives.py        # Primitives (DynamicPrice, ConstantDecay, ProportionalSurplus)
+│   ├── scenarios.py         # Standardized credit scenario definitions
+│   ├── simulation.py        # Kinetic Simulation Engine (Collisions, Credit Kernel, Decay)
+│   └── visualization.py     # 5-panel macro layout with credit flows & KDE evolution
+├── main.py                  # Simulation entry point
+├── results/                 # Output directory for exported figures
 └── requirements.txt         # Dependencies
 ```
 
 ## Simulation Scenarios
 
-The `main.py` script runs four core scenarios defined in `econophysics/scenarios.py`:
+1. **Credit Cycle (No Interest — $r = 0.0, \, \mu = 0.10$):** Unconstrained endogenous credit creation driven purely by surplus growth momentum.
+2. **Credit Cycle (With Interest — $r = 0.001, \, \mu = 0.10$):** Monetary interest rate drag moderating credit creation and debt accumulation while preserving systemic solvency.
+3. **Credit Cycle (High Elasticity Boom-Bust — $r = 0.001, \, \mu = 0.30$):** High credit sensitivity demonstrating accelerated leverage during booms.
 
-1.  **Baseline (Constant Price):** Agents interact with symmetric surplus and constant decay, using a fixed price of 1.0. Results in stable, laminar macro-dynamics.
-2.  **Contrasting (Constant Price):** Wealthier agents decay less and capture more surplus, leading to wealth divergence under a fixed price.
-3.  **Dynamic Price Baseline:** The baseline setup using the new endogenous `DynamicPrice` function. Exhibits a U-shaped price curve, demonstrating a self-stabilizing price-velocity mechanism.
-4.  **Dynamic Price Contrasting:** The inequality setup using the `DynamicPrice` function. Produces emergent stagflation (falling velocity with rising prices) due to wealth concentration.
+## Version History
 
-## Version History & Fixes
-
-### v1.3.0 - Endogenous Price Dynamics & Emergent Phenomena
-- **Dynamic Price Primitive:** Introduced a `DynamicPrice` function where the transaction price emerges endogenously from agent states and the generated surplus: `p ~ ((m_i * φ) / w_j)^α`. This replaces the artificial fixed-price mechanism and creates a tight feedback loop between real economic activity and monetary values.
-- **New Scenarios:** Added `dynamic_price_baseline_scenario` and `dynamic_price_contrasting_scenario` to test and isolate the new price dynamics.
-
-### v1.2.0 - Robust Metrics and Scenario Refactoring
-- **Robust Flow Metrics:** Implemented a moving average window for calculating flow-based statistics ($\Phi(t)$, $D(t)$, and money exchanged). This smooths out single-step noise and provides a clearer signal of the system's underlying dynamics.
-- **New Price Level Metric:** Added a `price_level` metric, calculated as the ratio of money exchanged to surplus generated over the moving window. This provides an emergent measure of the "cost" of creating real value in the simulation.
-- **Codebase Hardening:** Added a safeguard to the `AsymmetricWealthSurplus` primitive to prevent negative surplus splits, ensuring model stability under high asymmetry.
-
-### v1.1.0 - Advanced Macro Observables & Graphing
-- **Net Surplus Participation Rate (NSPR):** Added NSPR tracking to calculate the "unemployment" equivalent (the fraction of agents whose expected surplus exceeds decay). 
-- **Wealth Evolution Snapshots:** Transitioned from plotting static final distributions to plotting step-histogram evolution (e.g., Step 250, 500, 750, 1000) using overlaid step plots to visualize the flow of wealth distributions over time.
-- **Automated PNG Export:** Configured the visualization engine to automatically save high-resolution graphs to the `results/` folder for use in papers and presentations.
-- **Simulation Engine Hooks:** Introduced `pre_step_hooks` in the core engine to cleanly apply systemic interventions (like wealth-to-money swaps or taxes) at each timestep without bloating the core SDE.
-- **Environment Fixes:** Restructured the repository into a proper Python package (`econophysics/`) to resolve relative import paths and `ModuleNotFoundError` issues.
-
-### v1.0.0 - Initial Kinetic Engine
-- Established the core architectural separation of `Agent`, `Primitives`, and `KineticSimulation`.
-- Implemented the Fokker-Planck/Boltzmann inspired collision operator $C[f]$ and decay operator $D[f]$.
-- Created the `MacroMetrics` aggregator to measure $W(t)$, $M(t)$, $\Phi(t)$, and $V(t)$.
+### v2.0.0 - Private Credit Dynamics & Centralized Banking
+- **4D Balance-Sheet Manifold:** Expanded microstate space to $(w, m, l, s)$ allowing overdrafts and tracking nominal liabilities.
+- **Unified Credit Kernel:** Implemented sign-faithful credit creation and voluntary deleveraging equation.
+- **Macroscopic Bank Shadow Field:** Added centralized `Bank` tracking assets $A_B$, deposits $L_B$, and reserve ratio $R(t)$.
+- **Integrated v1.3 Dynamic Pricing:** Full integration of buyer-anchored kinked pricing kernel and recursive log-memory.
+- **5-Panel Macro Visualization:** Visualizes real/nominal wealth, price deflator, velocity, circulating money, total debt, and interest rate.
 
 ## Installation and Usage
 
-1. **Set up your environment:**
+1. **Set up environment:**
    ```bash
    python3 -m venv .venv
    source .venv/bin/activate
+   pip install -r requirements.txt
    ```
 
-2. **Install requirements:**
-   ```bash
-   python -m pip install -r requirements.txt
-   ```
-
-3. **Run the simulations:**
+2. **Run simulations:**
    ```bash
    python main.py
    ```
-   
-Graphs will be displayed on screen during the run and automatically saved in the newly generated `results/` directory.
 
-## Extending the Model
-
-To test new economic theories, extend the abstract classes in `econophysics/primitives.py`:
-- Subclass `SurplusFunction` to change how value is created.
-- Subclass `DecayFunction` to alter how wealth dissipates.
-- Subclass `MatchingKernel` to change the probability of agent interactions (e.g., network clustering or geography).
+Figures will be saved in `results/`:
+- `{scenario}_macro.png`: 5-panel macroeconomic dynamics.
+- `{scenario}_real_wealth.png`: Real wealth distribution evolution.
+- `{scenario}_nominal_wealth.png`: Nominal wealth distribution evolution.
 
 ## Citation
-If you use this codebase, please cite:
-> Lee, K. (2026). *A Non-Conservative Kinetic Framework for Econophysics*. Physica A. Under Review
+> Lee, K. (2026). *A Non-Conservative Kinetic Framework for Econophysics: Endogenous Credit Dynamics and Banking*. Under Review

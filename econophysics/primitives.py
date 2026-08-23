@@ -70,25 +70,44 @@ class ConstantPrice(PriceFunction):
 
 class DynamicPrice(PriceFunction):
     """
-    Computes price dynamically based on buyer's liquidity and seller's wealth,
-    as defined in the follow-up paper.
-    p(i, j) = p0 * (max(eps, m_i) / (w_j + eps))^alpha
-    p(i, j) = p0 * ( (max(eps, m_i) * phi) / (w_j + eps) )^alpha
+    Microscopic Surplus-Driven Price with Asymmetric Downward Rigidity:
+    
+        p = (1 / s_bar) * ( R )^alpha(R)
+        
+    where:
+        - R = ((m_B + eps) / (w_B + phi + eps)) * s_bar: Normalized buyer liquidity intensity.
+        - s_bar = sqrt(s_B * s_S): Geometric bilateral anchor.
+        - alpha(R) = alpha_up if R >= 1 else alpha_down: Kinked downward price rigidity.
+        - lambda_decay: Memory decay rate for post-trade geometric log-EMA update.
+        - epsilon > 0: Numerical regularizer.
     """
-    def __init__(self, p0: float = 1.0, alpha: float = 0.5, epsilon: float = 1e-6):
-        self.p0 = p0
-        self.alpha = alpha
+    def __init__(self, alpha_up: float = 0.20, alpha_down: float = 0.005, lambda_decay: float = 0.05, epsilon: float = 1e-6):
+        self.alpha_up = alpha_up
+        self.alpha_down = alpha_down
+        self.lambda_decay = lambda_decay
         self.epsilon = epsilon
 
     def compute(self, buyer: Agent, seller: Agent, surplus: float) -> float:
-        import numpy as np # Local import to guarantee availability
-        # Anchor the price to the buyer's historical average surplus (phi_bar_i)
-        # to create price stickiness, instead of using the instantaneous surplus.
-        historical_surplus = np.mean(buyer.surplus_history) if buyer.surplus_history else surplus
-
-        numerator = max(self.epsilon, buyer.money) * historical_surplus
-        denominator = seller.wealth + self.epsilon
-        return self.p0 * ((numerator / denominator) ** self.alpha)
+        import numpy as np
+        # Geometric bilateral trailing surplus-to-money anchor
+        safe_sb = max(self.epsilon, getattr(buyer, 'memory_s', 1.0))
+        safe_ss = max(self.epsilon, getattr(seller, 'memory_s', 1.0))
+        s_bar = np.sqrt(safe_sb * safe_ss)
+        s_bar = max(self.epsilon, s_bar)
+        
+        # Dimensionless ratio of buyer liquidity to buyer asset capacity (R)
+        # Note: In credit dynamics, buyer.money can be negative; we use max(0, money) for purchasing ratio
+        eff_money = max(0.0, buyer.money)
+        numerator = (eff_money + self.epsilon) * s_bar
+        denominator = buyer.wealth + surplus + self.epsilon
+        ratio = max(0.0, numerator / denominator)
+        
+        # Asymmetric kinked elasticity: flexible upward, rigid downward
+        alpha = self.alpha_up if ratio >= 1.0 else self.alpha_down
+        
+        # Instantaneous transaction price
+        price = (1.0 / s_bar) * (ratio ** alpha)
+        return max(self.epsilon, price)
 
 class WealthDependentDecay(DecayFunction):
     """Decay where the proportional rate is lower for wealthier agents."""
