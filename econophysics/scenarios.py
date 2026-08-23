@@ -38,7 +38,7 @@ def credit_cycle_scenario(
 
     # Primitives for baseline credit economy
     decay_fn = ConstantDecay(c=0.015, gamma=1.0)
-    surplus_fn = ProportionalSurplus(rate=0.02)
+    surplus_fn = ProportionalSurplus(rate=0.0160)
     price_fn = DynamicPrice(alpha_up=alpha_up, alpha_down=alpha_down, lambda_decay=lambda_decay)
 
     # Macroscopic banking sector
@@ -86,7 +86,7 @@ def macroprudential_policy_scenario(
     ]
 
     decay_fn = ConstantDecay(c=0.015, gamma=1.0)
-    surplus_fn = ProportionalSurplus(rate=0.02)
+    surplus_fn = ProportionalSurplus(rate=0.0160)
     price_fn = DynamicPrice(alpha_up=alpha_up, alpha_down=alpha_down, lambda_decay=lambda_decay)
     bank = Bank()
 
