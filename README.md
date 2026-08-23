@@ -51,17 +51,21 @@ This codebase simulates economic dynamics where wealth, money, and credit co-evo
 ## Simulation Scenarios
 
 1. **Credit Cycle (No Interest — $r = 0.0, \, \mu = 0.10$):** Unconstrained endogenous credit creation driven purely by surplus growth momentum.
-2. **Credit Cycle (With Interest — $r = 0.001, \, \mu = 0.10$):** Monetary interest rate drag moderating credit creation and debt accumulation while preserving systemic solvency.
+2. **Credit Cycle (With Moderate Policy Rate — $r = 0.001, \, \mu = 0.10$):** Fixed monetary interest rate drag moderating credit creation and debt accumulation while preserving systemic solvency.
 3. **Credit Cycle (High Elasticity Boom-Bust — $r = 0.001, \, \mu = 0.30$):** High credit sensitivity demonstrating accelerated leverage during booms.
+4. **Macroprudential Dynamic Interest Regulation:** Dynamic central bank Taylor rule:
+   $$r(t) = r_0 + \kappa_\pi \cdot \max\left(0, \, \pi(t) - \pi^*\right)$$
+   Active countercyclical monetary policy that automatically tightens interest drag during inflationary overshoots ($\pi > \pi^*$), driving localized voluntary deleveraging ($\Delta l_i < 0$) and stabilizing systemic debt.
 
 ## Version History
 
-### v2.0.0 - Private Credit Dynamics & Centralized Banking
+### v2.0.0 - Private Credit Dynamics, Centralized Banking & Macroprudential Policy
 - **4D Balance-Sheet Manifold:** Expanded microstate space to $(w, m, l, s)$ allowing overdrafts and tracking nominal liabilities.
 - **Unified Credit Kernel:** Implemented sign-faithful credit creation and voluntary deleveraging equation.
 - **Macroscopic Bank Shadow Field:** Added centralized `Bank` tracking assets $A_B$, deposits $L_B$, and reserve ratio $R(t)$.
+- **Dynamic Macroprudential Policy:** Integrated endogenous central bank Taylor rule responding to emergent price inflation $\pi(t)$.
 - **Integrated v1.3 Dynamic Pricing:** Full integration of buyer-anchored kinked pricing kernel and recursive log-memory.
-- **5-Panel Macro Visualization:** Visualizes real/nominal wealth, price deflator, velocity, circulating money, total debt, and interest rate.
+- **5-Panel Macro Visualization:** Visualizes real/nominal wealth, price deflator, velocity, circulating money, total debt, and policy rate $r(t)$.
 
 ## Installation and Usage
 

@@ -77,6 +77,18 @@ def main():
     )
     run_and_visualize("credit_cycle_high_elasticity", scenario_fn_high_elasticity, steps=STEPS)
 
+    # --- Scenario 4: Macroprudential Dynamic Interest Regulation ---
+    print("\n--- Running Macroprudential Dynamic Interest Regulation Simulation ---")
+    scenario_fn_macroprudential = lambda: scenarios.macroprudential_policy_scenario(
+        n_agents=N_AGENTS,
+        flow_window_size=FLOW_WINDOW,
+        credit_elasticity=0.15,
+        base_interest_rate=0.0005,
+        inflation_target=0.001,
+        inflation_reaction_kappa=0.10
+    )
+    run_and_visualize("macroprudential_policy", scenario_fn_macroprudential, steps=STEPS)
+
 
 if __name__ == "__main__":
     main()
