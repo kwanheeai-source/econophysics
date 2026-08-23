@@ -135,7 +135,7 @@ def plot_wealth_distribution(agents: List[Agent], title="Wealth Distribution $f(
     else:
         plt.show()
 
-def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution", xlabel: str = 'Wealth ($w$)', save_path: str = None):
+def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution", xlabel: str = 'Wealth ($w$)', save_path: str = None, use_log_scale: bool = True):
     fig = plt.figure(figsize=(10, 6))
     
     colors = plt.cm.viridis(np.linspace(0.1, 0.9, len(snapshots)))
@@ -144,28 +144,54 @@ def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution"
     max_kdes = []
 
     for (step, wealths), color, ls in zip(sorted(snapshots.items()), colors, linestyles):
-        # Filter out potential non-finite values for robustness
-        clean_wealths = [w for w in wealths if w is not None and -1e10 < w < 1e10]
+        # Filter out potential non-finite / non-positive values for log scale
+        if use_log_scale:
+            clean_wealths = [w for w in wealths if w is not None and 1e-4 < w < 1e12]
+        else:
+            clean_wealths = [w for w in wealths if w is not None and -1e10 < w < 1e10]
+            
         if not clean_wealths:
             continue
             
         data_arr = np.asarray(clean_wealths)
-        std = np.std(data_arr)
-        n = len(data_arr)
-        bw = 1.06 * std * n ** (-0.2) if std > 0 else 1e-3
-        if bw == 0: bw = 1e-3
         
-        d_min, d_max = data_arr.min(), data_arr.max()
-        x_grid = np.linspace(d_min - 1, d_max + 1, 500) if d_min == d_max else np.linspace(d_min, d_max, 500)
-        diff = x_grid[:, None] - data_arr[None, :]
-        with np.errstate(under='ignore'):
-            kde = np.exp(-0.5 * (diff / bw)**2).sum(axis=1) / (n * bw * np.sqrt(2 * np.pi))
+        if use_log_scale:
+            log_data = np.log10(data_arr)
+            std = np.std(log_data)
+            n = len(log_data)
+            bw = 1.06 * std * n ** (-0.2) if std > 0 else 0.05
+            if bw < 1e-3: bw = 0.05
+            
+            d_min, d_max = log_data.min(), log_data.max()
+            x_log_grid = np.linspace(d_min - 0.2, d_max + 0.2, 500) if d_min != d_max else np.linspace(d_min - 1, d_max + 1, 500)
+            diff = x_log_grid[:, None] - log_data[None, :]
+            with np.errstate(under='ignore'):
+                kde = np.exp(-0.5 * (diff / bw)**2).sum(axis=1) / (n * bw * np.sqrt(2 * np.pi))
+            
+            x_plot = 10 ** x_log_grid
+        else:
+            std = np.std(data_arr)
+            n = len(data_arr)
+            bw = 1.06 * std * n ** (-0.2) if std > 0 else 1e-3
+            if bw == 0: bw = 1e-3
+            
+            d_min, d_max = data_arr.min(), data_arr.max()
+            x_grid = np.linspace(d_min - 1, d_max + 1, 500) if d_min == d_max else np.linspace(d_min, d_max, 500)
+            diff = x_grid[:, None] - data_arr[None, :]
+            with np.errstate(under='ignore'):
+                kde = np.exp(-0.5 * (diff / bw)**2).sum(axis=1) / (n * bw * np.sqrt(2 * np.pi))
+            x_plot = x_grid
             
         max_kdes.append(np.max(kde))
 
-        plt.plot(x_grid, kde, linewidth=2, linestyle=ls, label=f'Step {step}', color=color)
-        plt.fill_between(x_grid, kde, alpha=0.1, color=color)
+        plt.plot(x_plot, kde, linewidth=2, linestyle=ls, label=f'Step {step}', color=color)
+        plt.fill_between(x_plot, kde, alpha=0.1, color=color)
     
+    if use_log_scale:
+        plt.xscale('log')
+        if not ('Log' in xlabel or 'log' in xlabel):
+            xlabel = f'{xlabel} (Log Scale)'
+            
     if len(max_kdes) > 1:
         sorted_peaks = sorted(max_kdes, reverse=True)
         if sorted_peaks[1] > 0:
@@ -173,9 +199,9 @@ def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution"
 
     plt.title(title)
     plt.xlabel(xlabel)
-    plt.ylabel('Agent Density')
+    plt.ylabel('Agent Density $P(w)$')
     plt.legend()
-    plt.grid(True, alpha=0.5)
+    plt.grid(True, which='both', alpha=0.3)
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close(fig)
