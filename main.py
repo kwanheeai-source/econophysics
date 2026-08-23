@@ -43,8 +43,8 @@ def main():
     N_AGENTS = 10000
     STEPS = 2000
     FLOW_WINDOW = 10
-    CREDIT_ELASTICITY = 0.70 # Calibrated credit elasticity parameter mu
-    HIGH_CREDIT_ELASTICITY = 1.20 # Higher elasticity to demonstrate boom-bust momentum
+    CREDIT_ELASTICITY = 0.50 # Calibrated credit elasticity parameter mu
+    HIGH_CREDIT_ELASTICITY = 1.00 # Higher elasticity to demonstrate boom-bust momentum
     INTEREST_RATE = 0.0005 # 0.05% per step (12.5% annual rate equivalent)
 
     # --- Scenario 1: Credit Cycle without Interest Rate ---

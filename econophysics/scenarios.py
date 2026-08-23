@@ -12,7 +12,7 @@ from .simulation import KineticSimulation
 def credit_cycle_scenario(
     n_agents: int = 10000, 
     flow_window_size: int = 100, 
-    credit_elasticity: float = 0.7, 
+    credit_elasticity: float = 0.5, 
     base_interest_rate: float = 0.0,
     inflation_target: float = 0.02,
     inflation_reaction_kappa: float = 0.0,
@@ -61,7 +61,7 @@ def credit_cycle_scenario(
 def macroprudential_policy_scenario(
     n_agents: int = 10000, 
     flow_window_size: int = 10, 
-    credit_elasticity: float = 0.7, 
+    credit_elasticity: float = 0.5, 
     base_interest_rate: float = 0.0005,
     inflation_target: float = 0.0002,
     inflation_reaction_kappa: float = 0.50,
