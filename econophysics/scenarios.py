@@ -32,7 +32,7 @@ def credit_cycle_scenario(
     Returns a configured `KineticSimulation` instance.
     """
     agents = [
-        Household(wealth=np.random.lognormal(mean=2.0, sigma=0.0), money=100.0, liabilities=0.0, memory_s=1.0, flow_window_size=flow_window_size)
+        Household(wealth=np.random.lognormal(mean=np.log(100.0), sigma=0.0), money=100.0, liabilities=0.0, memory_s=1.0, flow_window_size=flow_window_size)
         for _ in range(n_agents)
     ]
 
@@ -63,8 +63,8 @@ def macroprudential_policy_scenario(
     flow_window_size: int = 10, 
     credit_elasticity: float = 0.15, 
     base_interest_rate: float = 0.0005,
-    inflation_target: float = 0.001,
-    inflation_reaction_kappa: float = 0.10,
+    inflation_target: float = 0.0002,
+    inflation_reaction_kappa: float = 0.50,
     alpha_up: float = 0.20,
     alpha_down: float = 0.005,
     lambda_decay: float = 0.05
@@ -81,7 +81,7 @@ def macroprudential_policy_scenario(
     Returns a configured `KineticSimulation` instance.
     """
     agents = [
-        Household(wealth=np.random.lognormal(mean=2.0, sigma=0.0), money=100.0, liabilities=0.0, memory_s=1.0, flow_window_size=flow_window_size)
+        Household(wealth=np.random.lognormal(mean=np.log(100.0), sigma=0.0), money=100.0, liabilities=0.0, memory_s=1.0, flow_window_size=flow_window_size)
         for _ in range(n_agents)
     ]
 
