@@ -11,7 +11,7 @@ from .simulation import KineticSimulation
 
 def credit_cycle_scenario(
     n_agents: int = 10000, 
-    flow_window_size: int = 100, 
+    flow_window_size: int = 50, 
     credit_elasticity: float = 0.5, 
     base_interest_rate: float = 0.0,
     inflation_target: float = 0.02,
@@ -38,7 +38,7 @@ def credit_cycle_scenario(
 
     # Primitives for baseline credit economy
     decay_fn = ConstantDecay(c=0.015, gamma=1.0)
-    surplus_fn = ProportionalSurplus(rate=0.0160)
+    surplus_fn = ProportionalSurplus(rate=0.01560)
     price_fn = DynamicPrice(alpha_up=alpha_up, alpha_down=alpha_down, lambda_decay=lambda_decay)
 
     # Macroscopic banking sector
@@ -60,11 +60,11 @@ def credit_cycle_scenario(
 
 def macroprudential_policy_scenario(
     n_agents: int = 10000, 
-    flow_window_size: int = 10, 
+    flow_window_size: int = 50, 
     credit_elasticity: float = 0.5, 
-    base_interest_rate: float = 0.0005,
-    inflation_target: float = 0.0002,
-    inflation_reaction_kappa: float = 0.50,
+    base_interest_rate: float = 0.0002,
+    inflation_target: float = 0.02,
+    inflation_reaction_kappa: float = 0.01,
     alpha_up: float = 0.50,
     alpha_down: float = 0.005,
     lambda_decay: float = 0.05
@@ -86,7 +86,7 @@ def macroprudential_policy_scenario(
     ]
 
     decay_fn = ConstantDecay(c=0.015, gamma=1.0)
-    surplus_fn = ProportionalSurplus(rate=0.0160)
+    surplus_fn = ProportionalSurplus(rate=0.01560)
     price_fn = DynamicPrice(alpha_up=alpha_up, alpha_down=alpha_down, lambda_decay=lambda_decay)
     bank = Bank()
 

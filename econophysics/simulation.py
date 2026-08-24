@@ -54,17 +54,20 @@ class KineticSimulation:
         step_money_exchanged = 0.0
         step_prices = []
 
-        # --- New Phase: Dynamic Interest Rate Policy ---
-        # Calculate inflation and the new interest rate for this step
+        # --- Dynamic Interest Rate Policy (Macroprudential Regulation) ---
+        # Calculate inflation over the macroeconomic policy window (flow_window_size)
         inflation = 0.0
-        if len(self.history) > 1:
-            prev_price_level = self.history[-1].price_level
+        if len(self.history) >= self.flow_window_size:
+            prev_price_level = self.history[-self.flow_window_size].price_level
             if prev_price_level > 0:
-                # Inflation is the rate of change of the price level
-                inflation = (self.history[-1].price_level - self.history[-2].price_level) / prev_price_level
+                inflation = (self.history[-1].price_level - prev_price_level) / prev_price_level
+        elif len(self.history) > 1:
+            prev_price_level = self.history[0].price_level
+            if prev_price_level > 0:
+                inflation = (self.history[-1].price_level - prev_price_level) / prev_price_level
         
         # Equation (5): r(t) = r_0 + kappa_pi * max(0, pi(t) - pi*)
-        inflation_overshoot = max(0, inflation - self.inflation_target)
+        inflation_overshoot = max(0.0, inflation - self.inflation_target)
         self.interest_rate = self.base_interest_rate + self.inflation_reaction_kappa * inflation_overshoot
 
 
