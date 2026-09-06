@@ -26,9 +26,37 @@ class MacroMetrics:
     nspr: float               # Net Surplus Participation Rate
     inflation: float          # pi(t): Rate of change of price level
     interest_rate: float      # r(t): Central bank policy interest rate
+    gross_credit_minted: float        # Flow of new money minted via borrowing (USD / step)
+    gross_credit_destroyed: float     # Flow of money destroyed via deleveraging (USD / step)
+    net_credit_flow: float            # dM/dt = Minted - Destroyed (USD / step)
+    surplus_momentum_driver: float    # Aggregate surplus momentum force sum(mu*(phi - phi_bar)*damping)
+    debt_drag_driver: float           # Aggregate debt servicing drag sum(-mu*(r*l_i)*damping)
+    top_10_money_share: float         # Share of liquid cash held by richest 10% of wealth (0 to 1)
+    bottom_50_money_share: float      # Share of liquid cash held by poorest 50% of wealth (0 to 1)
+    cash_constrained_ratio: float     # Fraction of agents unable to fund average trade (0 to 1)
+    bank_capital_cushion: float = 1.0 # (A_B - L_B) / A_B
+    default_count: int = 0            # Number of bankruptcies in step
+    default_debt_purged: float = 0.0  # Nominal debt written off in step
 
     @staticmethod
-    def compute(agents: List[Agent], bank: Bank, avg_surplus: float, avg_decay: float, nspr: float, avg_money_exchanged: float, avg_price_level: float, inflation: float, interest_rate: float = 0.0, initial_price: float = 1.0):
+    def compute(
+        agents: List[Agent], 
+        bank: Bank, 
+        avg_surplus: float, 
+        avg_decay: float, 
+        nspr: float, 
+        avg_money_exchanged: float, 
+        avg_price_level: float, 
+        inflation: float, 
+        interest_rate: float = 0.0, 
+        initial_price: float = 1.0,
+        avg_credit_minted: float = 0.0,
+        avg_credit_destroyed: float = 0.0,
+        avg_surplus_driver: float = 0.0,
+        avg_debt_drag_driver: float = 0.0,
+        default_count: int = 0,
+        default_debt_purged: float = 0.0
+    ):
         total_wealth = sum(a.wealth for a in agents)
         total_money = sum(a.money for a in agents)
         total_liabilities = sum(getattr(a, 'liabilities', 0.0) for a in agents)
@@ -52,6 +80,35 @@ class MacroMetrics:
 
         bank_assets = bank.assets if bank else total_liabilities
         bank_liabilities = bank.liabilities if bank else circulating_money
+        bank_capital_cushion = getattr(bank, 'capital_cushion_ratio', 1.0) if bank else 1.0
+
+        # --- Cash Distribution & Liquidity Trapping Indicators ---
+        sorted_agents = sorted(agents, key=lambda a: a.wealth)
+        n_agents = len(sorted_agents)
+        dec_size = max(1, n_agents // 10)
+        
+        decile_cash = []
+        for k in range(10):
+            start_idx = k * dec_size
+            end_idx = (k + 1) * dec_size if k < 9 else n_agents
+            grp = sorted_agents[start_idx:end_idx]
+            # Liquid positive cash balances
+            cash_sum = sum(max(0.0, a.money) for a in grp)
+            decile_cash.append(cash_sum)
+
+        total_positive_cash = sum(decile_cash)
+        bottom_50_cash = sum(decile_cash[:5])
+        top_10_cash = decile_cash[-1]
+
+        bottom_50_money_share = bottom_50_cash / (total_positive_cash + 1e-6) if total_positive_cash > 0 else 0.0
+        top_10_money_share = top_10_cash / (total_positive_cash + 1e-6) if total_positive_cash > 0 else 0.0
+
+        # Cash constrained agents: agents whose cash is below average transaction threshold
+        avg_trade_cost = price_level * (avg_surplus / max(1, n_agents // 2))
+        cash_constrained_count = sum(1 for a in agents if a.money <= 0 or a.money < avg_trade_cost)
+        cash_constrained_ratio = cash_constrained_count / n_agents if n_agents > 0 else 0.0
+
+        net_credit_flow = avg_credit_minted - avg_credit_destroyed
 
         return MacroMetrics(
             total_wealth=total_wealth,
@@ -69,5 +126,16 @@ class MacroMetrics:
             price_index=price_index,
             nspr=nspr,
             inflation=inflation,
-            interest_rate=interest_rate
+            interest_rate=interest_rate,
+            gross_credit_minted=avg_credit_minted,
+            gross_credit_destroyed=avg_credit_destroyed,
+            net_credit_flow=net_credit_flow,
+            surplus_momentum_driver=avg_surplus_driver,
+            debt_drag_driver=avg_debt_drag_driver,
+            top_10_money_share=top_10_money_share,
+            bottom_50_money_share=bottom_50_money_share,
+            cash_constrained_ratio=cash_constrained_ratio,
+            bank_capital_cushion=bank_capital_cushion,
+            default_count=default_count,
+            default_debt_purged=default_debt_purged
         )

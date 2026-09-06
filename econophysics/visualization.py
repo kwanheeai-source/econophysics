@@ -207,3 +207,88 @@ def plot_wealth_evolution(snapshots: dict, title="Wealth Distribution Evolution"
         plt.close(fig)
     else:
         plt.show()
+
+
+def plot_money_circulation_diagnostics(history: List[MacroMetrics], title_prefix: str = "", save_path: str = None):
+    """
+    Plots a focused 3-panel diagnostic suite explaining why circulating money peaks and declines:
+    1. Gross Money Creation vs. Destruction Flows (The Inflection Crossover Point)
+    2. Microscopic Driver Decomposition (Surplus Momentum vs. Debt Servicing Drag)
+    3. Liquidity Trapping & Cash Distribution (Top 10% Cash Share vs. Cash-Starved Agent Ratio)
+    """
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(18, 5.5))
+    steps = range(len(history))
+
+    # --- Panel 1: Gross Money Creation vs Destruction Flows ---
+    minted = [h.gross_credit_minted for h in history]
+    destroyed = [h.gross_credit_destroyed for h in history]
+    net_flow = [h.net_credit_flow for h in history]
+
+    ax1.plot(steps, minted, label="Gross Money Minted (Credit Creation)", color='forestgreen', linewidth=2.2)
+    ax1.plot(steps, destroyed, label="Gross Money Destroyed (Deleveraging)", color='crimson', linewidth=2.2, linestyle='--')
+    ax1.plot(steps, net_flow, label="Net Money Flow $dM/dt$", color='black', linewidth=2, linestyle=':')
+    ax1.axhline(0.0, color='gray', linestyle='-', alpha=0.4, linewidth=0.8)
+    
+    # Highlight the crossover point if present
+    crossover_step = None
+    for s in range(50, len(net_flow)):
+        if net_flow[s] < 0:
+            crossover_step = s
+            break
+    if crossover_step:
+        ax1.axvline(crossover_step, color='purple', linestyle='-.', alpha=0.7, label=f"Contraction Point ($t={crossover_step}$)")
+
+    ax1.set_title("Gross Money Flows: Minting vs. Destruction", fontsize=12, fontweight='bold')
+    ax1.set_xlabel("Simulation Step ($t$)")
+    ax1.set_ylabel("Flow Rate (USD / step)")
+    ax1.grid(True, alpha=0.4)
+    ax1.legend(loc='upper right')
+
+    # --- Panel 2: Credit Driver Decomposition ---
+    surplus_driver = [h.surplus_momentum_driver for h in history]
+    debt_drag = [h.debt_drag_driver for h in history]
+    total_driver = [s + d for s, d in zip(surplus_driver, debt_drag)]
+
+    ax2.plot(steps, surplus_driver, label="Surplus Growth Momentum $\\sum \\mu(\\phi - \\bar{\\phi})$", color='royalblue', linewidth=2.2)
+    ax2.plot(steps, debt_drag, label="Debt Servicing Drag $\\sum -\\mu(r \\cdot l_i)$", color='indianred', linewidth=2.2, linestyle='--')
+    ax2.plot(steps, total_driver, label="Net Credit Driver", color='darkviolet', linewidth=2, linestyle=':')
+    ax2.axhline(0.0, color='gray', linestyle='-', alpha=0.4, linewidth=0.8)
+
+    ax2.set_title("Credit Driver Decomposition", fontsize=12, fontweight='bold')
+    ax2.set_xlabel("Simulation Step ($t$)")
+    ax2.set_ylabel("Driver Intensity (Normalized)")
+    ax2.grid(True, alpha=0.4)
+    ax2.legend(loc='upper right')
+
+    # --- Panel 3: Liquidity Trapping & Cash Concentration ---
+    top10_cash = [h.top_10_money_share * 100 for h in history]
+    bot50_cash = [h.bottom_50_money_share * 100 for h in history]
+    cash_constrained = [h.cash_constrained_ratio * 100 for h in history]
+
+    l1 = ax3.plot(steps, top10_cash, label="Top 10% Cash Share (%)", color='navy', linewidth=2.5)
+    l2 = ax3.plot(steps, bot50_cash, label="Bottom 50% Cash Share (%)", color='firebrick', linewidth=2.2, linestyle='--')
+    ax3.set_ylabel("Cash Share of Systemic Total (%)", color='navy')
+    ax3.tick_params(axis='y', labelcolor='navy')
+    ax3.set_ylim(0, 100)
+
+    ax3_twin = ax3.twinx()
+    l3 = ax3_twin.plot(steps, cash_constrained, label="Cash-Starved Buyers (%)", color='goldenrod', linewidth=2.2, linestyle='-.')
+    ax3_twin.set_ylabel("Cash-Constrained Ratio (%)", color='goldenrod')
+    ax3_twin.tick_params(axis='y', labelcolor='goldenrod')
+    ax3_twin.set_ylim(0, 100)
+
+    lines = l1 + l2 + l3
+    ax3.legend(lines, [l.get_label() for l in lines], loc='center right')
+    ax3.set_title("Liquidity Trapping & Cash Starvation", fontsize=12, fontweight='bold')
+    ax3.set_xlabel("Simulation Step ($t$)")
+    ax3.grid(True, alpha=0.4)
+
+    if title_prefix:
+        fig.suptitle(f"{title_prefix}: Money Circulation Diagnostics & Liquidity Trap Dynamics", fontsize=14, fontweight='bold', y=1.02)
+
+    plt.tight_layout()
+    if save_path:
+        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+        plt.close(fig)
+    else:
+        plt.show()

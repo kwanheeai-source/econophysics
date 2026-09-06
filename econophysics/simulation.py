@@ -21,6 +21,10 @@ class KineticSimulation:
                  credit_elasticity: float = 0.0,
                  inflation_target: float = 0.0, # pi*
                  inflation_reaction_kappa: float = 0.0, # kappa_pi
+                 policy_window_size: int = 20, # Central bank policy response window
+                 enable_defaults: bool = False, # Enable microscopic insolvency operator
+                 loss_given_default: float = 0.50, # lambda: collateral liquidation haircut
+                 bank_capital_ratio_min: float = 0.0, # kappa: regulatory capital cushion floor
                  epsilon: float = 1e-6, # For numerical stability in credit kernel
                  flow_window_size: int = 100):
         self.agents = agents
@@ -31,7 +35,11 @@ class KineticSimulation:
         self.base_interest_rate = base_interest_rate # r_0
         self.inflation_target = inflation_target
         self.inflation_reaction_kappa = inflation_reaction_kappa
+        self.policy_window_size = policy_window_size
         self.credit_elasticity = credit_elasticity # mu parameter
+        self.enable_defaults = enable_defaults
+        self.loss_given_default = loss_given_default
+        self.bank_capital_ratio_min = bank_capital_ratio_min
         self.epsilon = epsilon
         self.interest_rate = base_interest_rate # r(t), starts at r_0
         
@@ -40,6 +48,10 @@ class KineticSimulation:
         self._decay_history = deque(maxlen=flow_window_size)
         self._money_exchanged_history = deque(maxlen=flow_window_size)
         self._prices_history = deque(maxlen=flow_window_size) # For emergent price level
+        self._credit_minted_history = deque(maxlen=flow_window_size)
+        self._credit_destroyed_history = deque(maxlen=flow_window_size)
+        self._surplus_driver_history = deque(maxlen=flow_window_size)
+        self._debt_drag_driver_history = deque(maxlen=flow_window_size)
         self.history: List[MacroMetrics] = []
         self.wealth_snapshots = {}
 
@@ -53,12 +65,17 @@ class KineticSimulation:
         step_decay = 0.0
         step_money_exchanged = 0.0
         step_prices = []
+        step_credit_minted = 0.0
+        step_credit_destroyed = 0.0
+        step_surplus_driver = 0.0
+        step_debt_drag_driver = 0.0
 
         # --- Dynamic Interest Rate Policy (Macroprudential Regulation) ---
-        # Calculate inflation over the macroeconomic policy window (flow_window_size)
+        # Calculate inflation over the central bank's policy window (policy_window_size)
         inflation = 0.0
-        if len(self.history) >= self.flow_window_size:
-            prev_price_level = self.history[-self.flow_window_size].price_level
+        p_win = self.policy_window_size if self.policy_window_size > 0 else self.flow_window_size
+        if len(self.history) >= p_win:
+            prev_price_level = self.history[-p_win].price_level
             if prev_price_level > 0:
                 inflation = (self.history[-1].price_level - prev_price_level) / prev_price_level
         elif len(self.history) > 1:
@@ -104,20 +121,39 @@ class KineticSimulation:
                     # Calculate buyer's moving average surplus (phi_bar_i)
                     phi_bar_i = np.mean(buyer.surplus_history) if buyer.surplus_history else 0.0
                     
-                    # Net Surplus Driver: (phi - phi_bar_i - r * l_i)
-                    net_surplus_driver = surplus - phi_bar_i - (self.interest_rate * buyer.liabilities)
+                    # Net Surplus Driver components
+                    surplus_component = surplus - phi_bar_i
+                    debt_drag_component = -(self.interest_rate * buyer.liabilities)
+                    net_surplus_driver = surplus_component + debt_drag_component
                     
                     # Balance-Sheet Friction Damping: w_i / (|m_i| + l_i + eps)
                     money_before_tx = buyer.money
                     damping_denom = max(self.epsilon, abs(money_before_tx) + buyer.liabilities + self.epsilon)
                     balance_sheet_damping = max(0.0, buyer.wealth) / damping_denom
                     
+                    step_surplus_driver += self.credit_elasticity * surplus_component * balance_sheet_damping
+                    step_debt_drag_driver += self.credit_elasticity * debt_drag_component * balance_sheet_damping
+
                     delta_li = self.credit_elasticity * net_surplus_driver * balance_sheet_damping
                     
                     # Boundary condition: l_i >= 0 (cannot deleverage beyond zero debt)
                     if delta_li < 0.0:
                         delta_li = max(-buyer.liabilities, delta_li)
+
+                    # --- Macroscopic Bank Capital Ratio Constraint (Eq. 1) ---
+                    # (A_B - L_B) / A_B >= kappa
+                    if self.bank_capital_ratio_min > 0.0:
+                        if self.bank.capital_cushion_ratio < self.bank_capital_ratio_min:
+                            # Freeze extension of new private credit lines across entire agent distribution
+                            if delta_li > 0.0:
+                                delta_li = 0.0
                     
+                    # Track Gross Minting and Gross Destruction
+                    if delta_li > 0:
+                        step_credit_minted += delta_li
+                    else:
+                        step_credit_destroyed += abs(delta_li)
+
                     # Double-entry accounting ledger update
                     buyer.money += delta_li
                     buyer.liabilities += delta_li
@@ -154,35 +190,73 @@ class KineticSimulation:
                 positive_net_surplus_agents += 1
         nspr = positive_net_surplus_agents / n_agents if n_agents > 0 else 0.0
 
-        # --- New Phase: Interest Accrual and Liability Adjustment ---
+        # --- Phase 4: Interest Accrual and Liability Adjustment ---
         if self.interest_rate > 0:
             for agent in self.agents:
                 if agent.liabilities > 0:
                     interest_payment = agent.liabilities * self.interest_rate
                     agent.money -= interest_payment # Money is drained to service the debt
 
-        # 4. Update Macroscopic Agent States
+        # --- Phase 5: Microscopic Individual Insolvency & Default Operator (Eq. 2-5) ---
+        step_defaults = 0
+        step_debt_purged = 0.0
+        if self.enable_defaults:
+            for agent in self.agents:
+                # Insolvency condition: l_i(t) > m_i(t) + w_i(t)
+                if agent.liabilities > (agent.money + agent.wealth):
+                    step_defaults += 1
+                    w_old = agent.wealth
+                    m_old = agent.money
+                    l_old = agent.liabilities
+                    step_debt_purged += l_old
+
+                    # Microscopic purge: reset bankrupt agent coordinate vector to origin (Eq. 3)
+                    agent.wealth = 0.0
+                    agent.money = 0.0
+                    agent.liabilities = 0.0
+
+                    # Bank balance-sheet write-down (Eq. 4-5):
+                    # A_B'(t) = A_B(t) - l_i(t) + (1 - lambda) * w_i(t)
+                    # L_B'(t) = L_B(t) - max(0, m_i(t))
+                    if self.bank:
+                        self.bank.collateral_assets += (1.0 - self.loss_given_default) * max(0.0, w_old)
+
+        # 6. Update Macroscopic Agent States
         if self.bank:
             self.bank.update_balance_sheet(self.agents)
         
-        # 4. Update flow history and compute moving averages
+        # 7. Update flow history and compute moving averages
         self._surplus_history.append(step_surplus)
         self._decay_history.append(step_decay)
         self._money_exchanged_history.append(step_money_exchanged)
         self._prices_history.append(np.mean(step_prices) if step_prices else np.nan)
+        self._credit_minted_history.append(step_credit_minted)
+        self._credit_destroyed_history.append(step_credit_destroyed)
+        self._surplus_driver_history.append(step_surplus_driver)
+        self._debt_drag_driver_history.append(step_debt_drag_driver)
 
         avg_surplus = float(np.mean(self._surplus_history))
         avg_decay = float(np.mean(self._decay_history))
         avg_money_exchanged = float(np.mean(self._money_exchanged_history))
         valid_prices = [p for p in self._prices_history if not np.isnan(p)]
         avg_price_level = float(np.mean(valid_prices)) if valid_prices else 1.0
+        avg_credit_minted = float(np.mean(self._credit_minted_history))
+        avg_credit_destroyed = float(np.mean(self._credit_destroyed_history))
+        avg_surplus_driver = float(np.mean(self._surplus_driver_history))
+        avg_debt_drag_driver = float(np.mean(self._debt_drag_driver_history))
 
-        # 5. Macroscopic Aggregation using averaged flows
+        # 8. Macroscopic Aggregation using averaged flows
         initial_price = self.history[0].price_level if self.history and self.history[0].price_level > 0 else avg_price_level
         self.history.append(MacroMetrics.compute(
             self.agents, self.bank, avg_surplus, avg_decay, nspr, 
             avg_money_exchanged, avg_price_level, inflation, 
-            interest_rate=self.interest_rate, initial_price=initial_price
+            interest_rate=self.interest_rate, initial_price=initial_price,
+            avg_credit_minted=avg_credit_minted,
+            avg_credit_destroyed=avg_credit_destroyed,
+            avg_surplus_driver=avg_surplus_driver,
+            avg_debt_drag_driver=avg_debt_drag_driver,
+            default_count=step_defaults,
+            default_debt_purged=step_debt_purged
         ))
 
     def run(self, steps: int, num_snapshots: int = 4):

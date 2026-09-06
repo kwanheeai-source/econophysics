@@ -59,13 +59,13 @@ This codebase simulates economic dynamics where wealth, money, and credit co-evo
 
 ## Version History
 
-### v2.0.0 - Private Credit Dynamics, Centralized Banking & Macroprudential Policy
+### v2.0.0 - Private Credit Dynamics, Centralized Banking, Macroprudential Policy & Decile Fragility
 - **4D Balance-Sheet Manifold:** Expanded microstate space to $(w, m, l, s)$ allowing overdrafts and tracking nominal liabilities.
 - **Unified Credit Kernel:** Implemented sign-faithful credit creation and voluntary deleveraging equation.
 - **Macroscopic Bank Shadow Field:** Added centralized `Bank` tracking assets $A_B$, deposits $L_B$, and reserve ratio $R(t)$.
 - **Dynamic Macroprudential Policy:** Integrated endogenous central bank Taylor rule responding to emergent price inflation $\pi(t)$.
-- **Integrated v1.3 Dynamic Pricing:** Full integration of buyer-anchored kinked pricing kernel and recursive log-memory.
-- **5-Panel Macro Visualization:** Visualizes real/nominal wealth, price deflator, velocity, circulating money, total debt, and policy rate $r(t)$.
+- **Decile-Based Financial Fragility:** Added tracking of debt-to-wealth ratios across wealth deciles ($D_1 \dots D_{10}$), demonstrating how balance-sheet inequality drives natural credit saturation and economic vulnerability.
+- **Visual Suite Export:** Automatically generates 5-panel macro dynamics, log-scale real/nominal distributions, and 3-panel decile leverage dynamics.
 
 ## Installation and Usage
 
@@ -82,9 +82,10 @@ This codebase simulates economic dynamics where wealth, money, and credit co-evo
    ```
 
 Figures will be saved in `results/`:
-- `{scenario}_macro.png`: 5-panel macroeconomic dynamics.
-- `{scenario}_real_wealth.png`: Real wealth distribution evolution.
-- `{scenario}_nominal_wealth.png`: Nominal wealth distribution evolution.
+- `{scenario}_macro.png`: 5-panel macroeconomic dynamics (Wealth, Price, Velocity, Money, Debt, Rate, Surplus, Decay).
+- `{scenario}_real_wealth.png`: Real wealth distribution evolution (Log Scale KDE).
+- `{scenario}_nominal_wealth.png`: Nominal wealth distribution evolution (Log Scale KDE).
+- `{scenario}_money_diagnostics.png`: 3-panel Money Circulation Diagnostics & Liquidity Trap Dynamics.
 
 ## Citation
 > Lee, K. (2026). *A Non-Conservative Kinetic Framework for Econophysics: Endogenous Credit Dynamics and Banking*. Under Review

@@ -1,6 +1,10 @@
 import os
 from econophysics import scenarios
-from econophysics.visualization import plot_macro_dynamics, plot_wealth_evolution
+from econophysics.visualization import (
+    plot_macro_dynamics, 
+    plot_wealth_evolution,
+    plot_money_circulation_diagnostics
+)
 
 
 # --- Simulation Scenarios ---
@@ -31,6 +35,13 @@ def run_and_visualize(scenario_name: str, scenario_fn: callable, steps: int):
         title=f"{scenario_name.replace('_', ' ').title()}: Nominal Wealth Distribution Evolution", 
         xlabel='Nominal Wealth ($w_{\\mathrm{nom}}$)',
         save_path=f"results/{scenario_name}_nominal_wealth.png"
+    )
+
+    # 4. Money Circulation Diagnostics & Liquidity Trap Dynamics
+    plot_money_circulation_diagnostics(
+        sim.history,
+        title_prefix=scenario_name.replace('_', ' ').title(),
+        save_path=f"results/{scenario_name}_money_diagnostics.png"
     )
 
 def main():
@@ -82,12 +93,28 @@ def main():
     scenario_fn_macroprudential = lambda: scenarios.macroprudential_policy_scenario(
         n_agents=N_AGENTS,
         flow_window_size=FLOW_WINDOW,
-        credit_elasticity=CREDIT_ELASTICITY,
+        policy_window_size=30,
+        credit_elasticity=0.75,
         base_interest_rate=INTEREST_RATE,
-        inflation_target=0.02,
-        inflation_reaction_kappa=0.01
+        inflation_target=0.005,
+        inflation_reaction_kappa=0.75
     )
     run_and_visualize("macroprudential_policy", scenario_fn_macroprudential, steps=STEPS)
+
+    # --- Scenario 5: Macroprudential Policy with Defaults & Bank Capital Limits ---
+    print("\n--- Running Macroprudential Policy with Defaults & Bank Capital Limits ---")
+    scenario_fn_defaults = lambda: scenarios.macroprudential_with_defaults_scenario(
+        n_agents=N_AGENTS,
+        flow_window_size=FLOW_WINDOW,
+        policy_window_size=30,
+        credit_elasticity=0.75,
+        base_interest_rate=INTEREST_RATE,
+        inflation_target=0.005,
+        inflation_reaction_kappa=0.75,
+        bank_capital_ratio_min=0.08,
+        loss_given_default=0.50
+    )
+    run_and_visualize("macroprudential_with_defaults", scenario_fn_defaults, steps=STEPS)
 
 
 if __name__ == "__main__":
