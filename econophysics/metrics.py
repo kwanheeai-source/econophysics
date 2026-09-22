@@ -4,6 +4,21 @@ import numpy as np
 from .agents import Agent
 from .macro_agents import Bank
 
+def compute_gini(arr: np.ndarray) -> float:
+    """
+    Computes the Gini coefficient of an array in O(N log N) time.
+    Clips negative values to zero.
+    """
+    arr = np.asarray(arr, dtype=np.float64)
+    arr = np.clip(arr, 0.0, None)
+    n = len(arr)
+    s = float(np.sum(arr))
+    if s <= 0.0 or n <= 1:
+        return 0.0
+    sorted_arr = np.sort(arr)
+    index = np.arange(1, n + 1, dtype=np.float64)
+    return float((2.0 * np.sum(index * sorted_arr) - (n + 1) * s) / (n * s))
+
 @dataclass
 class MacroMetrics:
     """
@@ -37,6 +52,13 @@ class MacroMetrics:
     bank_capital_cushion: float = 1.0 # (A_B - L_B) / A_B
     default_count: int = 0            # Number of bankruptcies in step
     default_debt_purged: float = 0.0  # Nominal debt written off in step
+    cumulative_defaults: int = 0      # Total cumulative bankruptcies
+    cumulative_debt_purged: float = 0.0 # Total cumulative debt purged
+    welfare_tax_revenue: float = 0.0  # Total holding tax collected in step
+    welfare_recycled: float = 0.0     # Net welfare liquidity reinjected in step
+    welfare_multiplier: float = 0.0   # Kinetic welfare multiplier: Delta M_trans / (welfare_recycled + eps)
+    gini_wealth: float = 0.0          # Gini coefficient of real wealth distribution
+    gini_cash: float = 0.0            # Gini coefficient of liquid cash distribution
 
     @staticmethod
     def compute(
@@ -55,7 +77,11 @@ class MacroMetrics:
         avg_surplus_driver: float = 0.0,
         avg_debt_drag_driver: float = 0.0,
         default_count: int = 0,
-        default_debt_purged: float = 0.0
+        default_debt_purged: float = 0.0,
+        cumulative_defaults: int = 0,
+        cumulative_debt_purged: float = 0.0,
+        welfare_tax_revenue: float = 0.0,
+        welfare_recycled: float = 0.0
     ):
         total_wealth = sum(a.wealth for a in agents)
         total_money = sum(a.money for a in agents)
@@ -81,6 +107,15 @@ class MacroMetrics:
         bank_assets = bank.assets if bank else total_liabilities
         bank_liabilities = bank.liabilities if bank else circulating_money
         bank_capital_cushion = getattr(bank, 'capital_cushion_ratio', 1.0) if bank else 1.0
+
+        # --- Gini Coefficients ---
+        wealth_arr = np.array([a.wealth for a in agents])
+        cash_arr = np.array([max(0.0, a.money) for a in agents])
+        gini_wealth = compute_gini(wealth_arr)
+        gini_cash = compute_gini(cash_arr)
+
+        # --- Kinetic Welfare Multiplier ---
+        welfare_multiplier = avg_money_exchanged / (welfare_recycled + 1e-6) if welfare_recycled > 0 else 0.0
 
         # --- Cash Distribution & Liquidity Trapping Indicators ---
         sorted_agents = sorted(agents, key=lambda a: a.wealth)
@@ -137,5 +172,12 @@ class MacroMetrics:
             cash_constrained_ratio=cash_constrained_ratio,
             bank_capital_cushion=bank_capital_cushion,
             default_count=default_count,
-            default_debt_purged=default_debt_purged
+            default_debt_purged=default_debt_purged,
+            cumulative_defaults=cumulative_defaults,
+            cumulative_debt_purged=cumulative_debt_purged,
+            welfare_tax_revenue=welfare_tax_revenue,
+            welfare_recycled=welfare_recycled,
+            welfare_multiplier=welfare_multiplier,
+            gini_wealth=gini_wealth,
+            gini_cash=gini_cash
         )

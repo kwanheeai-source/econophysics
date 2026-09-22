@@ -292,3 +292,81 @@ def plot_money_circulation_diagnostics(history: List[MacroMetrics], title_prefix
         plt.close(fig)
     else:
         plt.show()
+
+
+def plot_welfare_and_solvency_diagnostics(history: List[MacroMetrics], title_prefix: str = "", save_path: str = None):
+    """
+    Plots a focused 3-panel diagnostic suite on welfare, solvency, and macroscopic thermodynamic stability:
+    1. Banking Solvency & Default Contagion (Bank Capital Cushion Ratio vs. Default Purges)
+    2. Dual Inequality Dynamics (Wealth Gini vs. Cash Gini)
+    3. The Fiscal Heat Pump & Kinetic Welfare Multiplier (Tax Extracted / Recycled vs. Multiplier K_welfare)
+    """
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(19, 5.5))
+    steps = range(len(history))
+
+    # --- Panel 1: Banking Solvency & Default Contagion ---
+    capital_cushion = [h.bank_capital_cushion for h in history]
+    cum_defaults = [h.cumulative_defaults for h in history]
+    cum_debt_purged = [h.cumulative_debt_purged for h in history]
+
+    l1 = ax1.plot(steps, capital_cushion, label="Bank Capital Cushion $\\kappa_{\\mathrm{bank}}(t)$", color='navy', linewidth=2.5)
+    l1_ref = ax1.axhline(0.08, color='crimson', linestyle=':', linewidth=1.8, label="Regulatory Floor ($\\kappa = 0.08$)")
+    ax1.set_ylabel("Capital Ratio $(A_B - L_B)/A_B$", color='navy')
+    ax1.tick_params(axis='y', labelcolor='navy')
+    ax1.set_ylim(-0.05, 1.05)
+
+    ax1_twin = ax1.twinx()
+    l2 = ax1_twin.plot(steps, cum_defaults, label="Cumulative Defaults", color='firebrick', linewidth=2.0, linestyle='--')
+    l3 = ax1_twin.plot(steps, cum_debt_purged, label="Cumulative Debt Purged ($)", color='darkorange', linewidth=1.8, linestyle='-.')
+    ax1_twin.set_ylabel("Defaults / Purged Debt ($)", color='firebrick')
+    ax1_twin.tick_params(axis='y', labelcolor='firebrick')
+
+    lines1 = l1 + [l1_ref] + l2 + l3
+    ax1.legend(lines1, [l.get_label() for l in lines1], loc='center right', fontsize=9)
+    ax1.set_title("Banking Solvency & Default Purge", fontsize=12, fontweight='bold')
+    ax1.set_xlabel("Simulation Step ($t$)")
+    ax1.grid(True, alpha=0.4)
+
+    # --- Panel 2: Dual Inequality Dynamics (Wealth Gini vs Cash Gini) ---
+    gini_w = [h.gini_wealth for h in history]
+    gini_m = [h.gini_cash for h in history]
+
+    ax2.plot(steps, gini_w, label="Wealth Gini $G_{\\mathrm{wealth}}$ (Physical Assets)", color='royalblue', linewidth=2.5)
+    ax2.plot(steps, gini_m, label="Cash Gini $G_{\\mathrm{cash}}$ (Circulating Medium)", color='crimson', linewidth=2.5, linestyle='--')
+    ax2.set_ylabel("Gini Index $G \\in [0, 1]$")
+    ax2.set_ylim(0.0, 1.0)
+    ax2.set_title("Dual Inequality Dynamics", fontsize=12, fontweight='bold')
+    ax2.set_xlabel("Simulation Step ($t$)")
+    ax2.grid(True, alpha=0.4)
+    ax2.legend(loc='upper right', fontsize=9.5)
+
+    # --- Panel 3: Fiscal Heat Pump & Welfare Multiplier ---
+    tax_rev = [h.welfare_tax_revenue for h in history]
+    welfare_recycled = [h.welfare_recycled for h in history]
+    multiplier = [h.welfare_multiplier for h in history]
+
+    l4 = ax3.plot(steps, tax_rev, label="Gross Tax Collected $T_{\\mathrm{rev}}(t)$", color='teal', linewidth=2.2)
+    l5 = ax3.plot(steps, welfare_recycled, label="Net Recycled Liquidity $\\eta T_{\\mathrm{rev}}$", color='forestgreen', linewidth=2.2, linestyle='--')
+    ax3.set_ylabel("Fiscal Flow Rate (USD / step)", color='teal')
+    ax3.tick_params(axis='y', labelcolor='teal')
+
+    ax3_twin = ax3.twinx()
+    l6 = ax3_twin.plot(steps, multiplier, label="Kinetic Welfare Multiplier $\\mathcal{K}_{\\mathrm{welfare}}$", color='darkmagenta', linewidth=2.0, linestyle='-.')
+    ax3_twin.set_ylabel("Multiplier $\\mathcal{K}_{\\mathrm{welfare}}$", color='darkmagenta')
+    ax3_twin.tick_params(axis='y', labelcolor='darkmagenta')
+
+    lines3 = l4 + l5 + l6
+    ax3.legend(lines3, [l.get_label() for l in lines3], loc='center right', fontsize=9)
+    ax3.set_title("Fiscal Heat Pump & Welfare Multiplier", fontsize=12, fontweight='bold')
+    ax3.set_xlabel("Simulation Step ($t$)")
+    ax3.grid(True, alpha=0.4)
+
+    if title_prefix:
+        fig.suptitle(f"{title_prefix}: Welfare & Solvency Diagnostics", fontsize=14, fontweight='bold', y=1.02)
+
+    plt.tight_layout()
+    if save_path:
+        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+        plt.close(fig)
+    else:
+        plt.show()

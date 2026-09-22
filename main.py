@@ -3,7 +3,8 @@ from econophysics import scenarios
 from econophysics.visualization import (
     plot_macro_dynamics, 
     plot_wealth_evolution,
-    plot_money_circulation_diagnostics
+    plot_money_circulation_diagnostics,
+    plot_welfare_and_solvency_diagnostics
 )
 
 
@@ -42,6 +43,13 @@ def run_and_visualize(scenario_name: str, scenario_fn: callable, steps: int):
         sim.history,
         title_prefix=scenario_name.replace('_', ' ').title(),
         save_path=f"results/{scenario_name}_money_diagnostics.png"
+    )
+
+    # 5. Welfare & Solvency Diagnostics
+    plot_welfare_and_solvency_diagnostics(
+        sim.history,
+        title_prefix=scenario_name.replace('_', ' ').title(),
+        save_path=f"results/{scenario_name}_welfare_diagnostics.png"
     )
 
 def main():
@@ -115,6 +123,26 @@ def main():
         loss_given_default=0.50
     )
     run_and_visualize("macroprudential_with_defaults", scenario_fn_defaults, steps=STEPS)
+
+    # --- Scenario 6: Macroprudential Policy with Defaults & Welfare Heat Pump ---
+    print("\n--- Running Macroprudential Policy with Defaults & Welfare Heat Pump ---")
+    scenario_fn_welfare = lambda: scenarios.macroprudential_with_welfare_scenario(
+        n_agents=N_AGENTS,
+        flow_window_size=FLOW_WINDOW,
+        policy_window_size=30,
+        credit_elasticity=0.75,
+        base_interest_rate=INTEREST_RATE,
+        inflation_target=0.005,
+        inflation_reaction_kappa=0.75,
+        bank_capital_ratio_min=0.08,
+        loss_given_default=0.50,
+        tax_rate_welfare=0.15,
+        wealth_tax_threshold=150.0,
+        money_tax_threshold=150.0,
+        recycling_efficiency=0.85,
+        welfare_beta=1.0
+    )
+    run_and_visualize("macroprudential_with_welfare", scenario_fn_welfare, steps=STEPS)
 
 
 if __name__ == "__main__":

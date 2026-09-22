@@ -25,6 +25,12 @@ class KineticSimulation:
                  enable_defaults: bool = False, # Enable microscopic insolvency operator
                  loss_given_default: float = 0.50, # lambda: collateral liquidation haircut
                  bank_capital_ratio_min: float = 0.0, # kappa: regulatory capital cushion floor
+                 enable_welfare: bool = False, # Enable reverse-pro-rata welfare heat pump
+                 tax_rate_welfare: float = 0.15, # tau_w: holding tax rate on excess stock
+                 wealth_tax_threshold: float = 150.0, # w*: real wealth exemption threshold
+                 money_tax_threshold: float = 150.0, # m*: liquid money exemption threshold
+                 recycling_efficiency: float = 0.85, # eta: net reinjection coefficient
+                 welfare_beta: float = 1.0, # beta: reverse-pro-rata curvature
                  epsilon: float = 1e-6, # For numerical stability in credit kernel
                  flow_window_size: int = 100):
         self.agents = agents
@@ -40,8 +46,16 @@ class KineticSimulation:
         self.enable_defaults = enable_defaults
         self.loss_given_default = loss_given_default
         self.bank_capital_ratio_min = bank_capital_ratio_min
+        self.enable_welfare = enable_welfare
+        self.tax_rate_welfare = tax_rate_welfare
+        self.wealth_tax_threshold = wealth_tax_threshold
+        self.money_tax_threshold = money_tax_threshold
+        self.recycling_efficiency = recycling_efficiency
+        self.welfare_beta = welfare_beta
         self.epsilon = epsilon
         self.interest_rate = base_interest_rate # r(t), starts at r_0
+        self.cumulative_defaults: int = 0
+        self.cumulative_debt_purged: float = 0.0
         
         self.flow_window_size = flow_window_size
         self._surplus_history = deque(maxlen=flow_window_size)
@@ -221,11 +235,41 @@ class KineticSimulation:
                     if self.bank:
                         self.bank.collateral_assets += (1.0 - self.loss_given_default) * max(0.0, w_old)
 
-        # 6. Update Macroscopic Agent States
+        self.cumulative_defaults += step_defaults
+        self.cumulative_debt_purged += step_debt_purged
+
+        # --- Phase 6: Welfare Operator & Systemic Heat Pump ---
+        step_tax_rev = 0.0
+        step_welfare_recycled = 0.0
+        if self.enable_welfare:
+            # 1. Tax collection on excess idle liquidity and wealth above thresholds m*, w*
+            for agent in self.agents:
+                m_tax = self.tax_rate_welfare * max(0.0, agent.money - self.money_tax_threshold)
+                w_tax = self.tax_rate_welfare * max(0.0, agent.wealth - self.wealth_tax_threshold)
+                agent.money -= m_tax
+                agent.wealth -= w_tax
+                step_tax_rev += (m_tax + w_tax)
+
+            # 2. Net recycling pool with thermodynamic friction: eta * T_rev(t)
+            step_welfare_recycled = self.recycling_efficiency * step_tax_rev
+
+            # 3. Reverse-pro-rata allocation weights: q_i = 1 / (m_i + w_i + eps)^beta
+            if step_welfare_recycled > 0:
+                q_weights = [
+                    1.0 / ((max(0.0, a.money) + max(0.0, a.wealth) + self.epsilon) ** self.welfare_beta)
+                    for a in self.agents
+                ]
+                q_sum = sum(q_weights)
+                if q_sum > 0:
+                    for agent, q_i in zip(self.agents, q_weights):
+                        stipend = step_welfare_recycled * (q_i / q_sum)
+                        agent.money += stipend
+
+        # 7. Update Macroscopic Agent States
         if self.bank:
             self.bank.update_balance_sheet(self.agents)
         
-        # 7. Update flow history and compute moving averages
+        # 8. Update flow history and compute moving averages
         self._surplus_history.append(step_surplus)
         self._decay_history.append(step_decay)
         self._money_exchanged_history.append(step_money_exchanged)
@@ -245,7 +289,7 @@ class KineticSimulation:
         avg_surplus_driver = float(np.mean(self._surplus_driver_history))
         avg_debt_drag_driver = float(np.mean(self._debt_drag_driver_history))
 
-        # 8. Macroscopic Aggregation using averaged flows
+        # 9. Macroscopic Aggregation using averaged flows
         initial_price = self.history[0].price_level if self.history and self.history[0].price_level > 0 else avg_price_level
         self.history.append(MacroMetrics.compute(
             self.agents, self.bank, avg_surplus, avg_decay, nspr, 
@@ -256,7 +300,11 @@ class KineticSimulation:
             avg_surplus_driver=avg_surplus_driver,
             avg_debt_drag_driver=avg_debt_drag_driver,
             default_count=step_defaults,
-            default_debt_purged=step_debt_purged
+            default_debt_purged=step_debt_purged,
+            cumulative_defaults=self.cumulative_defaults,
+            cumulative_debt_purged=self.cumulative_debt_purged,
+            welfare_tax_revenue=step_tax_rev,
+            welfare_recycled=step_welfare_recycled
         ))
 
     def run(self, steps: int, num_snapshots: int = 4):

@@ -50,22 +50,20 @@ This codebase simulates economic dynamics where wealth, money, and credit co-evo
 
 ## Simulation Scenarios
 
-1. **Credit Cycle (No Interest — $r = 0.0, \, \mu = 0.10$):** Unconstrained endogenous credit creation driven purely by surplus growth momentum.
-2. **Credit Cycle (With Moderate Policy Rate — $r = 0.001, \, \mu = 0.10$):** Fixed monetary interest rate drag moderating credit creation and debt accumulation while preserving systemic solvency.
-3. **Credit Cycle (High Elasticity Boom-Bust — $r = 0.001, \, \mu = 0.30$):** High credit sensitivity demonstrating accelerated leverage during booms.
-4. **Macroprudential Dynamic Interest Regulation:** Dynamic central bank Taylor rule:
-   $$r(t) = r_0 + \kappa_\pi \cdot \max\left(0, \, \pi(t) - \pi^*\right)$$
-   Active countercyclical monetary policy that automatically tightens interest drag during inflationary overshoots ($\pi > \pi^*$), driving localized voluntary deleveraging ($\Delta l_i < 0$) and stabilizing systemic debt.
+1. **Credit Cycle (No Interest — $r = 0.0, \, \mu = 0.50$):** Unconstrained endogenous credit creation driven purely by surplus growth momentum.
+2. **Credit Cycle (With Moderate Policy Rate — $r = 0.0002, \, \mu = 0.50$):** Fixed monetary interest rate drag moderating credit creation while preserving systemic solvency.
+3. **Credit Cycle (High Elasticity Boom-Bust — $r = 0.0002, \, \mu = 1.00$):** High credit sensitivity demonstrating accelerated leverage during booms.
+4. **Macroprudential Dynamic Interest Regulation (Taylor Rule Alone):** Countercyclical policy rate hikes to cool inflation; demonstrates policy overcorrection and liquidity freezing in the absence of debt-cleansing mechanisms.
+5. **Macroprudential Policy with Defaults & Bank Capital Limits:** Introduces Basel-style bank capital cushion limits $\frac{A_B - L_B}{A_B} \ge \kappa$ and microscopic insolvency default purges ($l_i > m_i + w_i \implies \mathbf{x}_i \to \mathbf{0}$), halting unmitigated debt explosion.
+6. **Macroprudential Policy with Defaults & Welfare Heat Pump:** Complete thermodynamic recycling loop; taxes excess upper-tail stock ($\tau_w$) and reinjects net revenue ($\eta \cdot T_{\text{rev}}$) via reverse-pro-rata weights $q_i = (m_i + w_i + \varepsilon)^{-\beta}$, restoring trade velocity, cooling inflation, and maximizing real wealth output.
 
 ## Version History
 
-### v2.0.0 - Private Credit Dynamics, Centralized Banking, Macroprudential Policy & Decile Fragility
-- **4D Balance-Sheet Manifold:** Expanded microstate space to $(w, m, l, s)$ allowing overdrafts and tracking nominal liabilities.
-- **Unified Credit Kernel:** Implemented sign-faithful credit creation and voluntary deleveraging equation.
-- **Macroscopic Bank Shadow Field:** Added centralized `Bank` tracking assets $A_B$, deposits $L_B$, and reserve ratio $R(t)$.
-- **Dynamic Macroprudential Policy:** Integrated endogenous central bank Taylor rule responding to emergent price inflation $\pi(t)$.
-- **Decile-Based Financial Fragility:** Added tracking of debt-to-wealth ratios across wealth deciles ($D_1 \dots D_{10}$), demonstrating how balance-sheet inequality drives natural credit saturation and economic vulnerability.
-- **Visual Suite Export:** Automatically generates 5-panel macro dynamics, log-scale real/nominal distributions, and 3-panel decile leverage dynamics.
+### v2.1.0 - Defaults, Bank Capital Limits & The Thermodynamic Welfare Heat Pump
+- **Macroscopic Bank Capital Limit:** Implemented $(A_B - L_B)/A_B \ge \kappa$ credit gating constraint.
+- **Microscopic Insolvency Operator:** Implemented balance-sheet default purge and double-entry bank write-down with haircut $\lambda$.
+- **Reverse-Pro-Rata Welfare Heat Pump:** Added continuous fiscal extraction $\tau_w$ and net reinjection $\eta \cdot T_{\text{rev}}$ weighted by $(m_i + w_i + \varepsilon)^{-\beta}$.
+- **6-Scenario Comparative Suite:** Full side-by-side simulation pipeline across all evolutionary policy regimes.
 
 ## Installation and Usage
 
