@@ -1,6 +1,6 @@
-# Econophysics Simulation: A Non-Conservative Kinetic Framework
+# Non-Equilibrium Kinetic Theory of Monetary Exchange: An Open Dissipative Framework
 
-This repository contains a modular, GitHub-ready simulation program written in Python, based on the paper **"A Non-Conservative Kinetic Framework for Econophysics"** by Kwanhee Lee.
+This repository contains the official, modular Python simulation codebase accompanying the preprint **"Non-Equilibrium Kinetic Theory of Monetary Exchange: An Open Dissipative Framework"** by Kwanhee Lee (Korea University).
 
 ## Theoretical Foundation
 This codebase simulates economic dynamics where wealth and money evolve through asymmetric interactions. Rather than relying on traditional equilibrium models, this framework treats the economy as a non-conservative kinetic exchange process:
@@ -107,5 +107,5 @@ Figures will be automatically exported to the `results/` directory:
 - `{scenario}_nominal_wealth.png`: Evolution of nominal wealth distributions.
 
 ## Citation
-If you use this codebase, please cite:
-> Lee, K. (2026). *A Non-Conservative Kinetic Framework for Econophysics*. Physica A. Under Review
+If you use this codebase or framework, please cite:
+> Lee, K. (2026). *Non-Equilibrium Kinetic Theory of Monetary Exchange: An Open Dissipative Framework*. Preprint.
